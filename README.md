@@ -1,24 +1,24 @@
 <p align="center">
-  <img src="docs/assets/app-icon.jpg" alt="App Icon" width="112" />
+  <img src="docs/assets/app-icon.jpg" alt="PulseFeed icon" width="112" />
 </p>
 
-# Fan Engagement AI Middleware
+# PulseFeed
 
 [![CI](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![Kotlin / Compose](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84.svg)](https://developer.android.com/compose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
 
-Sport- and vertical-agnostic **AI fan engagement middleware** — ingest user interaction events, serve low-latency personalized content recommendations over REST, and plug into any mobile, web, or media client (shown here with a reference Kotlin/Jetpack Compose Android client and Docker container setup).
+**Real-time personalization and feed ranking API** for content, media, and live-event apps — single-container deployment, deterministic ranking, safe JSON ingestion, and zero third-party data lock-in.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    App["Android App<br/>apps/android"] -->|"Firebase Auth / Firestore"| Firebase["Firebase"]
-    App -->|"HTTPS GET/POST<br/>5s timeout, 1 MiB cap"| API["Recommendation API<br/>services/recommendation-api"]
-    Pipe["data_pipeline.py<br/>O(n) streaming ETL"] -->|"JSON index artifact"| Mem["In-Memory Index<br/>+ LRU Cache (1024)"]
+    Client["Client App (Web / Mobile)<br/>Ref: apps/android"] -->|"HTTPS GET/POST<br/>5s timeout, 1 MiB cap"| API["PulseFeed Ranking API<br/>services/recommendation-api"]
+    Pipe["data_pipeline.py<br/>O(n) streaming ETL"] -->|"Validated JSON index"| Mem["In-Memory Index<br/>+ LRU Cache (1024)"]
     API --> Mem
+    Docker["Container Runtime (non-root)<br/>Dockerfile / docker-compose.yml"] -->|"Probes: /healthz, /readyz"| API
 ```
 
 | Guarantee | Implementation |
@@ -26,18 +26,17 @@ flowchart LR
 | Safe deserialization | Validated JSON index loaded once at startup (no `pickle.load`) |
 | Bounded memory & latency | `lru_cache(maxsize=1024)`, `limit <= 50`, 5s HTTP timeouts, 1 MiB client read cap |
 | Deterministic ranking | Sorted by global popularity rank with lexical tie-breaker |
-| Hardened container | Non-root UID `10001`, read-only rootfs, dropped capabilities, `256m` memory cap |
+| Container hardening | Non-root UID `10001`, read-only rootfs, dropped caps (`ALL`), `256Mi` memory limit |
 | Observability | `X-Request-ID` correlation propagation and `X-Response-Time-Ms` on every response |
 
-## Layout
+## Repository Layout
 
 ```text
 .
-├── apps/android/                  # Android client (com.mlbfanconnect.app) + adaptive vector icon
-├── services/recommendation-api/   # FastAPI recommendation service + tests + Dockerfile
-├── scripts/                       # Trademark-free synthetic event generator
-├── notebooks/                     # Open-data recommendation walkthrough notebook
-├── docs/                          # Architecture guide and original brand assets
+├── services/recommendation-api/   # PulseFeed FastAPI ranking service + tests + Dockerfile
+├── apps/android/                  # Reference Kotlin/Jetpack Compose client + adaptive vector icon
+├── scripts/                       # Synthetic JSONL event generator for local dev & CI
+├── docs/                          # Product docs (Market Research, User Research, PRD, Review) & Architecture
 ├── .github/                       # CI workflow, CODEOWNERS, PR & Issue templates
 ├── docker-compose.yml             # Local container stack
 └── Makefile                       # Common dev and ops targets
@@ -45,20 +44,18 @@ flowchart LR
 
 ## Quick Start
 
-### Recommendation API
-
 ```bash
-# Run unit and ASGI contract tests (Python 3.12+; CI targets 3.14)
+# 1. Run unit and ASGI contract tests (Python 3.12+; CI targets 3.14)
 python -m unittest discover -s services/recommendation-api/tests -v
 
-# Start locally
-pip install -r services/recommendation-api/requirements.txt
-PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
-
-# Generate trademark-free synthetic events and build a JSON recommendation index
+# 2. Generate synthetic interaction events and build a JSON index
 python scripts/generate_sample_data.py --output artifacts/synthetic_events.jsonl
 PYTHONPATH=services/recommendation-api/src python -m recommendation_api.data_pipeline \
   --input artifacts/synthetic_events.jsonl --output artifacts/recommendation_index.json
+
+# 3. Start the ranking API locally
+pip install -r services/recommendation-api/requirements.txt
+PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
 
 # Or run via Docker Compose
 docker compose up --build
@@ -70,9 +67,9 @@ docker compose up --build
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness probe |
 | `GET` | `/readyz` | Readiness probe with index counts |
-| `GET` | `/v1/recommendations?user_id=<id>&limit=10` | Personalized feed (`userid` alias supported) |
+| `GET` | `/v1/recommendations?user_id=<id>&limit=10` | Ranked feed (`userid` alias supported) |
 | `POST` | `/v1/recommendations` | JSON body `{"user_id": "<id>", "limit": 10}` |
-| `GET` | `/` | Backward-compatible route for legacy Cloud Function callers |
+| `GET` | `/` | Backward-compatible route for legacy callers |
 
 ```bash
 curl -s "http://127.0.0.1:8080/v1/recommendations?user_id=demo_user&limit=3"
@@ -104,21 +101,20 @@ All settings use the `REC_API_` prefix (see [`config.py`](services/recommendatio
 | `REC_API_REQUEST_TIMEOUT_SECONDS` | `5.0` | Upstream I/O timeout budget |
 | `REC_API_CORS_ORIGINS` | `""` | Comma-separated allowed CORS origins |
 
-### Android Client
+### Reference Android Client
 
-- Package / Application ID: `com.mlbfanconnect.app`
-- Place your Firebase config at `apps/android/app/google-services.json` (gitignored; register `com.mlbfanconnect.app`).
-- Override the backend URL at build time with `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations`.
+`apps/android/` holds the reference Kotlin/Jetpack Compose client (currently using package `com.mlbfanconnect.app`; queued to rename to `com.pulsefeed.app` once Firebase is re-registered). Supply `apps/android/app/google-services.json` and override the backend URL via `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations`.
 
-## Documentation & History
+## Open-Source Data Strategy
 
-- [Architecture & Key Decisions](docs/ARCHITECTURE.md)
-- [Changelog](CHANGELOG.md)
-- [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
-- Legacy prototype branches are archived under git tag `archive/legacy-colab-prototype`.
+- **Local dev & CI:** Deterministic synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py).
+- **Offline benchmarks (commercial-safe):** **KuaiRec** (`CC-BY 4.0`) and **RetailRocket** (`CC-BY 4.0` via Zenodo) — attribution required. Non-commercial datasets (MovieLens, MIND) and restricted hackathon dumps are intentionally excluded.
+- **Production:** First-party user interaction events owned by the deploying app.
 
-## Demo & Data Policy
+## Product & Engineering Docs
 
-[![Demo Video](https://img.youtube.com/vi/mAoGGpBMq9g/0.jpg)](https://youtu.be/mAoGGpBMq9g)
+- **Product Discovery (`docs/product/`):** [Market Research](docs/product/01-market-research.md) · [User Research Plan](docs/product/02-user-research.md) · [PRD v1](docs/product/03-prd.md) · [PRD Review](docs/product/04-prd-review.md)
+- **Engineering:** [Architecture](docs/ARCHITECTURE.md)
+- **Governance:** [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-No restricted hackathon or proprietary league datasets are bundled or referenced. Local demos use synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py); production deployments plug into your own first-party event streams, permissively licensed open datasets, or commercially licensed content/data feeds. Licensed under [MIT](LICENSE).
+Licensed under [MIT](LICENSE).

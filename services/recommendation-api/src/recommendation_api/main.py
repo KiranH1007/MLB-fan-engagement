@@ -1,4 +1,4 @@
-"""FastAPI HTTP entrypoint for the Fan Engagement AI recommendation middleware."""
+"""FastAPI HTTP entrypoint for the PulseFeed real-time feed ranking API."""
 
 from __future__ import annotations
 

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="REC_API_", case_sensitive=False)
 
-    app_name: str = "Fan Engagement Recommendation API"
+    app_name: str = "PulseFeed Ranking API"
     environment: str = "prod"
     index_path: Path | None = None
     allow_sample_data: bool = True

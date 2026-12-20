@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mlb-fan-connect-recommendation-api"
 version = "1.0.0"
-description = "Open-source FastAPI recommendation middleware for fan engagement applications."
+description = "PulseFeed: real-time personalization and feed ranking API."
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [

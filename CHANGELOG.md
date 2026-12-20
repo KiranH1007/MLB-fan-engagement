@@ -5,6 +5,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 ## [Unreleased]
 
 ### Added
+- Product discovery pack under `docs/product/` (`01-market-research.md`, `02-user-research.md`, `03-prd.md`, `04-prd-review.md`).
 - Original trademark-free adaptive Android launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_round.xml`) and brand mark (`docs/assets/app-icon.jpg`).
 - Synthetic event generator (`scripts/generate_sample_data.py`) for local end-to-end testing without restricted third-party data.
 - Streaming CLI ETL entrypoint (`python -m recommendation_api.data_pipeline --input ... --output ...`) handling JSON arrays, single objects, and JSONL directories, plus Docker Compose healthcheck.
@@ -15,8 +16,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 - Consolidated architecture guide and key design decisions in `docs/ARCHITECTURE.md`.
 
 ### Changed
-- Reframed `README.md` and `services/recommendation-api/` metadata as sport- and vertical-agnostic **Fan Engagement AI Middleware**.
-- Rewrote `README.md` into a concise, buzzword-free engineering specification with architecture diagram, design guarantees, API reference, and synchronized links.
+- Standardized product naming to **PulseFeed** (Personalization & Feed Ranking API) across `README.md`, `docs/product/`, and `services/recommendation-api/`, replacing "middleware" jargon.
 - Upgraded Dockerfile and CI Python runtime target to `3.14` (`python:3.14-slim`, `PYTHONUTF8=1`, BuildKit pip cache mount).
 - Restructured repository into standard monorepo layout (`apps/android/`, `services/recommendation-api/`, `notebooks/`, `docs/`).
 - Renamed Android project, package, theme, and resources uniformly to **MLB Fan Connect** (`com.mlbfanconnect.app`, `MlbFanConnectTheme`, `LoginActivity`).
@@ -24,6 +24,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 - Renamed `LICENSE.md` to `LICENSE` and replaced stray logo with original asset (`docs/assets/app-icon.jpg`).
 
 ### Removed
+- Redundant `notebooks/` directory (superseded by `scripts/generate_sample_data.py` and `data_pipeline.py`).
 - Unused `infra/k8s/` placeholder manifests and redundant `docs/ADRs/` files (key design decisions folded into `docs/ARCHITECTURE.md`).
 - `.github/dependabot.yml` (and pruned its 14 auto-generated branches) to keep repository branches clean; replaced with monthly grouped manual dependency maintenance policy in `CONTRIBUTING.md`.
 - Untracked committed `.idea/` IDE configuration files and removed dead commented-out code in `MainScreen.kt`.
