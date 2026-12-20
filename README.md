@@ -9,7 +9,7 @@
 [![Kotlin / Compose](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84.svg)](https://developer.android.com/compose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
 
-Sport- and vertical-agnostic **AI fan engagement middleware** — ingest user interaction events, serve low-latency personalized content recommendations over REST, and plug into any mobile, web, or media client (shown here with a reference Kotlin/Jetpack Compose Android client and hardened Kubernetes deployment).
+Sport- and vertical-agnostic **AI fan engagement middleware** — ingest user interaction events, serve low-latency personalized content recommendations over REST, and plug into any mobile, web, or media client (shown here with a reference Kotlin/Jetpack Compose Android client and Docker container setup).
 
 ## Architecture
 
@@ -19,7 +19,6 @@ flowchart LR
     App -->|"HTTPS GET/POST<br/>5s timeout, 1 MiB cap"| API["Recommendation API<br/>services/recommendation-api"]
     Pipe["data_pipeline.py<br/>O(n) streaming ETL"] -->|"JSON index artifact"| Mem["In-Memory Index<br/>+ LRU Cache (1024)"]
     API --> Mem
-    K8s["Kubernetes (PSA Restricted)<br/>infra/k8s"] -->|"Probes: /healthz, /readyz"| API
 ```
 
 | Guarantee | Implementation |
@@ -27,7 +26,7 @@ flowchart LR
 | Safe deserialization | Validated JSON index loaded once at startup (no `pickle.load`) |
 | Bounded memory & latency | `lru_cache(maxsize=1024)`, `limit <= 50`, 5s HTTP timeouts, 1 MiB client read cap |
 | Deterministic ranking | Sorted by global popularity rank with lexical tie-breaker |
-| Zero-trust runtime | Non-root UID `10001`, read-only rootfs, PSA `restricted`, default-deny `NetworkPolicy` |
+| Hardened container | Non-root UID `10001`, read-only rootfs, dropped capabilities, `256m` memory cap |
 | Observability | `X-Request-ID` correlation propagation and `X-Response-Time-Ms` on every response |
 
 ## Layout
@@ -38,8 +37,7 @@ flowchart LR
 ├── services/recommendation-api/   # FastAPI recommendation service + tests + Dockerfile
 ├── scripts/                       # Trademark-free synthetic event generator
 ├── notebooks/                     # Open-data recommendation walkthrough notebook
-├── infra/k8s/                     # Kustomize manifests (Namespace, Deployment, Service, HPA, PDB, NetworkPolicy)
-├── docs/                          # Architecture guide, ADRs, and original brand assets
+├── docs/                          # Architecture guide and original brand assets
 ├── .github/                       # CI workflow, CODEOWNERS, PR & Issue templates
 ├── docker-compose.yml             # Local container stack
 └── Makefile                       # Common dev and ops targets
@@ -112,21 +110,9 @@ All settings use the `REC_API_` prefix (see [`config.py`](services/recommendatio
 - Place your Firebase config at `apps/android/app/google-services.json` (gitignored; register `com.mlbfanconnect.app`).
 - Override the backend URL at build time with `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations`.
 
-### Kubernetes
-
-```bash
-kubectl kustomize infra/k8s
-kubectl apply --dry-run=client -k infra/k8s
-```
-
-Deploys into namespace `mlb-fan-connect` with `pod-security.kubernetes.io/enforce: restricted`, default-deny `NetworkPolicy`, CPU/memory requests & limits, HPA (`2–8` replicas), and PDB (`minAvailable: 1`).
-
 ## Documentation & History
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [ADR 001 — Monorepo & FastAPI Service](docs/ADRs/001-monorepo-and-recommendation-service.md)
-- [ADR 002 — Dec 2026 Runtime, PSA Restricted & Upgrade Path](docs/ADRs/002-dec-2026-runtime-and-psa-restricted.md)
-- [ADR 003 — Open-Data Pivot & Original Brand Assets](docs/ADRs/003-open-data-and-brand-assets.md)
+- [Architecture & Key Decisions](docs/ARCHITECTURE.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 - Legacy prototype branches are archived under git tag `archive/legacy-colab-prototype`.

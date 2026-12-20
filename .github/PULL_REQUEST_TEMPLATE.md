@@ -9,5 +9,5 @@ Describe what changed and why.
 ## Verification
 
 - [ ] Unit tests pass (`make test`)
-- [ ] Container / K8s manifests validated (if infra changed)
+- [ ] Container build verified (if Dockerfile or dependencies changed)
 - [ ] Documentation updated (if behavior or config changed)

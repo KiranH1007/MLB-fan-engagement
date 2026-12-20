@@ -12,7 +12,6 @@ Thank you for contributing to **MLB Fan Connect**!
 6. Run local verification before opening a pull request:
    - `python -m unittest discover -s services/recommendation-api/tests -v`
    - `ruff check services/recommendation-api/src services/recommendation-api/tests` (if installed)
-   - `kubectl apply --dry-run=client -k infra/k8s` (if infra changed)
 
 ## Code Style
 
