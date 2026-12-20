@@ -24,11 +24,13 @@ flowchart LR
 3. **Offline Data Pipeline (`data_pipeline.py`)**
    - Streams interaction records in a single O(n) pass into compact JSON artifacts (`user_players`, `player_content`, `popular_content`).
 4. **Infrastructure (`infra/k8s/` & `Dockerfile`)**
-   - Multi-stage `python:3.12-slim` container running as non-root UID `10001`.
+   - Multi-stage `python:3.14-slim` container with `PYTHONUTF8=1`, BuildKit pip cache mount, and non-root UID `10001`.
+   - Namespace `mlb-fan-connect` enforces Pod Security Admission (`restricted`) alongside a default-deny `NetworkPolicy` (ingress TCP `8080`, egress DNS `53`).
    - Kubernetes Deployment with `readOnlyRootFilesystem: true`, dropped capabilities, pinned SemVer image tag, resource requests/limits, HPA (`2–8` replicas), and PDB (`minAvailable: 1`).
 
 ## Security & Performance Guardrails
 
 - **No unsafe deserialization:** JSON artifacts replace Python `pickle`.
+- **Observability by default:** `X-Request-ID` propagation and `X-Response-Time-Ms` response timing headers.
 - **Bounded memory & latency:** Hard caps on response payload size, request `limit`, LRU cache size, and container memory.
 - **No secrets in git:** `google-services.json` and `.env*` files are strictly ignored.

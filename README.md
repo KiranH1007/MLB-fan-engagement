@@ -1,99 +1,127 @@
 # MLB Fan Connect
 
 [![CI](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
+[![Kotlin / Compose](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84.svg)](https://developer.android.com/compose)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
 
-Enterprise-ready monorepo for **MLB Fan Connect** — a baseball fan engagement platform combining a Kotlin / Jetpack Compose Android client with an open-source FastAPI recommendation service, hardened containerization, Kubernetes manifests, and automated CI.
+Personalized baseball content feed and recommendation service pairing a Kotlin/Jetpack Compose Android client with a stateless FastAPI backend and hardened Kubernetes manifests.
 
-## Repository Structure
+## Architecture
+
+```mermaid
+flowchart LR
+    App["Android App<br/>apps/android"] -->|"Firebase Auth / Firestore"| Firebase["Firebase"]
+    App -->|"HTTPS GET/POST<br/>5s timeout, 1 MiB cap"| API["Recommendation API<br/>services/recommendation-api"]
+    Pipe["data_pipeline.py<br/>O(n) streaming ETL"] -->|"JSON index artifact"| Mem["In-Memory Index<br/>+ LRU Cache (1024)"]
+    API --> Mem
+    K8s["Kubernetes (PSA Restricted)<br/>infra/k8s"] -->|"Probes: /healthz, /readyz"| API
+```
+
+| Guarantee | Implementation |
+| --- | --- |
+| Safe deserialization | Validated JSON index loaded once at startup (no `pickle.load`) |
+| Bounded memory & latency | `lru_cache(maxsize=1024)`, `limit <= 50`, 5s HTTP timeouts, 1 MiB client read cap |
+| Deterministic ranking | Sorted by global popularity rank with lexical tie-breaker |
+| Zero-trust runtime | Non-root UID `10001`, read-only rootfs, PSA `restricted`, default-deny `NetworkPolicy` |
+| Observability | `X-Request-ID` correlation propagation and `X-Response-Time-Ms` on every response |
+
+## Layout
 
 ```text
 .
-├── apps/android/                  # Kotlin + Jetpack Compose Android client (com.mlbfanconnect.app)
-├── services/recommendation-api/   # Open-source FastAPI recommendation service + tests + Dockerfile
-├── notebooks/                     # Exploratory Colab data & recommendation notebook
-├── infra/k8s/                     # Hardened Kustomize Kubernetes manifests (Deployment, HPA, PDB)
+├── apps/android/                  # Android client (com.mlbfanconnect.app)
+├── services/recommendation-api/   # FastAPI recommendation service + tests + Dockerfile
+├── notebooks/                     # Exploratory Colab recommendation notebook
+├── infra/k8s/                     # Kustomize manifests (Namespace, Deployment, Service, HPA, PDB, NetworkPolicy)
 ├── docs/                          # Architecture guide, ADRs, and brand assets
-├── .github/                       # CI workflow, Dependabot, CODEOWNERS, PR/Issue templates
-├── docker-compose.yml             # Local container runner
-└── Makefile                       # Common developer commands
+├── .github/                       # CI workflow, Dependabot, CODEOWNERS, PR & Issue templates
+├── docker-compose.yml             # Local container stack
+└── Makefile                       # Common dev and ops targets
 ```
 
 ## Quick Start
 
-### Recommendation API (Open Source FastAPI)
-
-Run tests locally (Python 3.11+):
+### Recommendation API
 
 ```bash
+# Run unit and ASGI contract tests (Python 3.12+; CI targets 3.14)
 python -m unittest discover -s services/recommendation-api/tests -v
-```
 
-Start the API server locally:
-
-```bash
+# Start locally
 pip install -r services/recommendation-api/requirements.txt
 PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
-```
 
-Query endpoints:
-
-```bash
-curl "http://127.0.0.1:8080/healthz"
-curl "http://127.0.0.1:8080/readyz"
-curl "http://127.0.0.1:8080/v1/recommendations?user_id=demo_user&limit=5"
-```
-
-Or run with Docker Compose:
-
-```bash
+# Or run via Docker Compose
 docker compose up --build
 ```
 
-### Configuration (Environment Variables)
+### API Reference
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/healthz` | Liveness probe |
+| `GET` | `/readyz` | Readiness probe with index counts |
+| `GET` | `/v1/recommendations?user_id=<id>&limit=10` | Personalized feed (`userid` alias supported) |
+| `POST` | `/v1/recommendations` | JSON body `{"user_id": "<id>", "limit": 10}` |
+| `GET` | `/` | Backward-compatible route for legacy Cloud Function callers |
+
+```bash
+curl -s "http://127.0.0.1:8080/v1/recommendations?user_id=demo_user&limit=3"
+```
+
+```json
+{
+  "user_id": "demo_user",
+  "recommendations": [
+    "video:ohtani-walkoff-homer",
+    "video:judge-upper-deck-blast",
+    "article:al-mvp-race-update"
+  ],
+  "source": "personalized"
+}
+```
+
+### Configuration
+
+All settings use the `REC_API_` prefix (see [`config.py`](services/recommendation-api/src/recommendation_api/config.py)):
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `REC_API_ENVIRONMENT` | `prod` | Deployment environment label |
 | `REC_API_INDEX_PATH` | unset | Path to validated JSON recommendation index |
 | `REC_API_ALLOW_SAMPLE_DATA` | `true` | Serve built-in demo index if `INDEX_PATH` is unset/missing |
-| `REC_API_DEFAULT_LIMIT` | `10` | Default max items per request |
-| `REC_API_MAX_LIMIT` | `50` | Hard upper bound on returned items |
-| `REC_API_REQUEST_TIMEOUT_SECONDS` | `5.0` | Timeout budget for external I/O |
+| `REC_API_DEFAULT_LIMIT` | `10` | Default result count (`1..50`) |
+| `REC_API_MAX_LIMIT` | `50` | Hard upper bound on returned items (`1..100`) |
+| `REC_API_REQUEST_TIMEOUT_SECONDS` | `5.0` | Upstream I/O timeout budget |
 | `REC_API_CORS_ORIGINS` | `""` | Comma-separated allowed CORS origins |
 
-### Android Client (`apps/android/`)
+### Android Client
 
-- **Application ID / Package:** `com.mlbfanconnect.app`
-- **Requirements:** Android Studio + JDK 17 + Firebase `google-services.json` placed at `apps/android/app/google-services.json` (gitignored; register package `com.mlbfanconnect.app`).
-- **Custom API Endpoint:** Pass `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations` to Gradle to point the client at your deployed FastAPI service.
+- Package / Application ID: `com.mlbfanconnect.app`
+- Place your Firebase config at `apps/android/app/google-services.json` (gitignored; register `com.mlbfanconnect.app`).
+- Override the backend URL at build time with `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations`.
 
-## Kubernetes Deployment
-
-Manifests live under [`infra/k8s/`](infra/k8s/) with non-root execution, read-only root filesystem, dropped Linux capabilities, startup/readiness/liveness probes, CPU/memory requests & limits, HPA, and PDB:
+### Kubernetes
 
 ```bash
+kubectl kustomize infra/k8s
 kubectl apply --dry-run=client -k infra/k8s
 ```
 
-## Architecture & Decisions
+Deploys into namespace `mlb-fan-connect` with `pod-security.kubernetes.io/enforce: restricted`, default-deny `NetworkPolicy`, CPU/memory requests & limits, HPA (`2–8` replicas), and PDB (`minAvailable: 1`).
 
-- System overview: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- ADR 001 (monorepo layout, safe JSON index, FastAPI service): [`docs/ADRs/001-monorepo-and-recommendation-service.md`](docs/ADRs/001-monorepo-and-recommendation-service.md)
-- Legacy prototype branches are preserved under git tag `archive/legacy-colab-prototype`.
+## Documentation & History
 
-## Demo Video
+- [Architecture](docs/ARCHITECTURE.md)
+- [ADR 001 — Monorepo & FastAPI Service](docs/ADRs/001-monorepo-and-recommendation-service.md)
+- [ADR 002 — Dec 2026 Runtime, PSA Restricted & Upgrade Path](docs/ADRs/002-dec-2026-runtime-and-psa-restricted.md)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+- Legacy prototype branches are archived under git tag `archive/legacy-colab-prototype`.
+
+## Demo & Data Source
 
 [![MLB Fan Connect Demo](https://img.youtube.com/vi/mAoGGpBMq9g/0.jpg)](https://youtu.be/mAoGGpBMq9g)
 
-> Prototype demonstration recorded on the initial release (`v1.0.0`).
-
-## Data Source
-
-Initial fan interaction datasets originate from the [MajorLeagueBaseball/google-cloud-mlb-hackathon](https://github.com/MajorLeagueBaseball/google-cloud-mlb-hackathon) repository.
-
-## Contributing & Security
-
-- Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening a pull request.
-- Report vulnerabilities privately per [`SECURITY.md`](SECURITY.md).
-- Licensed under the [MIT License](LICENSE).
+Initial interaction datasets come from [MajorLeagueBaseball/google-cloud-mlb-hackathon](https://github.com/MajorLeagueBaseball/google-cloud-mlb-hackathon). Licensed under [MIT](LICENSE).

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -60,6 +62,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_headers=["Content-Type", "Accept"],
         )
 
+    @app.middleware("http")
+    async def request_context_middleware(request: Request, call_next):
+        """Attaches correlation ID and latency headers to every HTTP response.
+
+        Args:
+            request: Incoming ASGI HTTP request.
+            call_next: Next middleware or route handler in the stack.
+
+        Returns:
+            HTTP response enriched with ``X-Request-ID`` and ``X-Response-Time-Ms``.
+        """
+        # Honor caller-supplied correlation ID when bounded; generate one otherwise.
+        incoming_id = request.headers.get("X-Request-ID", "").strip()
+        request_id = incoming_id if 0 < len(incoming_id) <= 64 else uuid.uuid4().hex
+        start = time.perf_counter()
+        response = await call_next(request)
+        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        response.headers["X-Request-ID"] = request_id
+        response.headers["X-Response-Time-Ms"] = f"{elapsed_ms:.2f}"
+        return response
+
     def _get_recommender(request: Request) -> RecommenderService:
         service: RecommenderService | None = getattr(request.app.state, "recommender", None)
         if service is None:
@@ -68,12 +91,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/healthz", response_model=HealthResponse, tags=["ops"])
     def healthz() -> HealthResponse:
-        """Liveness probe confirming the HTTP process is responsive."""
+        """Liveness probe confirming the HTTP process is responsive.
+
+        Returns:
+            Basic health payload with ``status="ok"``.
+        """
         return HealthResponse(status="ok", index_loaded=True)
 
     @app.get("/readyz", response_model=HealthResponse, tags=["ops"])
     def readyz(request: Request) -> HealthResponse:
-        """Readiness probe confirming the recommendation index is loaded."""
+        """Readiness probe confirming the recommendation index is loaded.
+
+        Args:
+            request: Current HTTP request carrying application state.
+
+        Returns:
+            Readiness payload including indexed user and popular item counts.
+        """
         service = _get_recommender(request)
         return HealthResponse(
             status="ready",
@@ -89,7 +123,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         userid: str | None = Query(default=None, min_length=1, max_length=128, include_in_schema=False),
         limit: int = Query(default=cfg.default_limit, ge=1, le=cfg.max_limit),
     ) -> RecommendationResponse:
-        """Returns personalized content recommendations for a user."""
+        """Returns personalized content recommendations for a user.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            user_id: Primary query parameter identifying the fan.
+            userid: Legacy query alias kept for Cloud Function compatibility.
+            limit: Maximum number of content IDs to return.
+
+        Returns:
+            Ordered recommendation payload and ranking source strategy.
+
+        Raises:
+            HTTPException: 400 if no user identifier is provided.
+        """
         resolved_user = (user_id or userid or "").strip()
         if not resolved_user:
             raise HTTPException(status_code=400, detail="Missing required query parameter: user_id")
@@ -99,7 +146,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/recommendations", response_model=RecommendationResponse, tags=["recommendations"])
     def post_recommendations(request: Request, payload: RecommendationRequest) -> RecommendationResponse:
-        """Returns personalized content recommendations from a JSON request body."""
+        """Returns personalized content recommendations from a JSON request body.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            payload: Validated request body containing ``user_id`` and ``limit``.
+
+        Returns:
+            Ordered recommendation payload and ranking source strategy.
+        """
         bounded_limit = min(payload.limit, cfg.max_limit)
         service = _get_recommender(request)
         items, source = service.recommend(payload.user_id, limit=bounded_limit)

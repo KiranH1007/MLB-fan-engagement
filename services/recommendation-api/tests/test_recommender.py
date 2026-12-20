@@ -54,8 +54,9 @@ async def _asgi_request(app, method: str, path: str, query: str = "", body: byte
 
     await app(scope, receive, send)
     start = next(m for m in messages if m["type"] == "http.response.start")
+    headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in start.get("headers", [])}
     payload = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
-    return start["status"], json.loads(payload.decode("utf-8"))
+    return start["status"], json.loads(payload.decode("utf-8")), headers
 
 
 class TestRecommender(unittest.TestCase):
@@ -128,29 +129,31 @@ class TestApiEndpoints(unittest.TestCase):
 
         async def run_flow() -> None:
             async with app.router.lifespan_context(app):
-                status, data = await _asgi_request(app, "GET", "/healthz")
+                status, data, headers = await _asgi_request(app, "GET", "/healthz")
                 self.assertEqual(status, 200)
                 self.assertEqual(data["status"], "ok")
+                self.assertIn("x-request-id", headers)
+                self.assertIn("x-response-time-ms", headers)
 
-                status, data = await _asgi_request(app, "GET", "/readyz")
+                status, data, _ = await _asgi_request(app, "GET", "/readyz")
                 self.assertEqual(status, 200)
                 self.assertEqual(data["status"], "ready")
                 self.assertGreater(data["user_count"], 0)
 
-                status, data = await _asgi_request(app, "GET", "/v1/recommendations", "user_id=demo_user&limit=2")
+                status, data, _ = await _asgi_request(app, "GET", "/v1/recommendations", "user_id=demo_user&limit=2")
                 self.assertEqual(status, 200)
                 self.assertEqual(data["source"], "personalized")
                 self.assertEqual(len(data["recommendations"]), 2)
 
                 body = json.dumps({"user_id": "unknown", "limit": 2}).encode("utf-8")
-                status, data = await _asgi_request(app, "POST", "/v1/recommendations", body=body)
+                status, data, _ = await _asgi_request(app, "POST", "/v1/recommendations", body=body)
                 self.assertEqual(status, 200)
                 self.assertEqual(data["source"], "popular_fallback")
 
-                status, _ = await _asgi_request(app, "GET", "/v1/recommendations")
+                status, _, _ = await _asgi_request(app, "GET", "/v1/recommendations")
                 self.assertEqual(status, 400)
 
-                status, data = await _asgi_request(app, "GET", "/", "userid=demo_user&limit=1")
+                status, data, _ = await _asgi_request(app, "GET", "/", "userid=demo_user&limit=1")
                 self.assertEqual(status, 200)
                 self.assertEqual(len(data["recommendations"]), 1)
 

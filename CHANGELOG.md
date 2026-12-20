@@ -5,12 +5,17 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 ## [Unreleased]
 
 ### Added
+- `X-Request-ID` correlation propagation and `X-Response-Time-Ms` middleware in `services/recommendation-api/`.
+- Kubernetes `namespace.yaml` enforcing Pod Security Admission (`restricted`) and default-deny `networkpolicy.yaml`.
+- ADR 002 (`docs/ADRs/002-dec-2026-runtime-and-psa-restricted.md`) capturing Dec 2026 runtime upgrades and the deferred Android AGP 9.x migration path.
 - Open-source FastAPI recommendation service (`services/recommendation-api/`) with startup-loaded JSON index, deterministic popularity ranking, LRU caching, `/healthz`, `/readyz`, `/v1/recommendations`, and unit/ASGI tests.
 - Multi-stage non-root `Dockerfile`, `docker-compose.yml`, and hardened Kubernetes manifests (`infra/k8s/`) with HPA and PDB.
 - GitHub enterprise governance files: CI workflow, Dependabot, `CODEOWNERS`, PR/Issue templates, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.editorconfig`, and `Makefile`.
 - Architecture guide (`docs/ARCHITECTURE.md`) and ADR 001 (`docs/ADRs/001-monorepo-and-recommendation-service.md`).
 
 ### Changed
+- Rewrote `README.md` into a concise, buzzword-free engineering specification with architecture diagram, design guarantees, API reference, and synchronized links.
+- Upgraded Dockerfile and CI Python runtime target to `3.14` (`python:3.14-slim`, `PYTHONUTF8=1`, BuildKit pip cache mount).
 - Restructured repository into standard monorepo layout (`apps/android/`, `services/recommendation-api/`, `notebooks/`, `infra/k8s/`, `docs/`).
 - Renamed Android project, package, theme, and resources uniformly to **MLB Fan Connect** (`com.mlbfanconnect.app`, `MlbFanConnectTheme`, `LoginActivity`).
 - Externalized `RECOMMENDATION_API_URL` via Gradle `BuildConfig`, enforced 5s HTTP timeouts and 1 MiB response limit, and disabled cleartext traffic in `AndroidManifest.xml`.

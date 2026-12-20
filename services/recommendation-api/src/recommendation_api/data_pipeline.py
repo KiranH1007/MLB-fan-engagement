@@ -64,6 +64,12 @@ def build_index_from_records(records: Iterable[Mapping[str, object]], max_popula
 
 
 def write_index_json(index_data: Mapping[str, object], output_path: Path) -> None:
-    """Writes a recommendation index dictionary to disk as compact UTF-8 JSON."""
+    """Writes a recommendation index dictionary to disk as compact UTF-8 JSON.
+
+    Args:
+        index_data: JSON-serializable index mapping produced by
+            :func:`build_index_from_records`.
+        output_path: Destination file path; parent directories are created if absent.
+    """
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(index_data, separators=(",", ":")), encoding="utf-8")
