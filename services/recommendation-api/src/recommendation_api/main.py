@@ -1,4 +1,4 @@
-"""FastAPI HTTP entrypoint for the MLB Fan Connect recommendation service."""
+"""FastAPI HTTP entrypoint for the Fan Engagement AI recommendation middleware."""
 
 from __future__ import annotations
 

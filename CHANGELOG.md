@@ -18,6 +18,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 - Architecture guide (`docs/ARCHITECTURE.md`) and ADR 001 (`docs/ADRs/001-monorepo-and-recommendation-service.md`).
 
 ### Changed
+- Reframed `README.md` and `services/recommendation-api/` metadata as sport- and vertical-agnostic **Fan Engagement AI Middleware**.
 - Rewrote `README.md` into a concise, buzzword-free engineering specification with architecture diagram, design guarantees, API reference, and synchronized links.
 - Upgraded Dockerfile and CI Python runtime target to `3.14` (`python:3.14-slim`, `PYTHONUTF8=1`, BuildKit pip cache mount).
 - Restructured repository into standard monorepo layout (`apps/android/`, `services/recommendation-api/`, `notebooks/`, `infra/k8s/`, `docs/`).
@@ -26,6 +27,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 - Renamed `LICENSE.md` to `LICENSE` and moved stray `mlb-logo-0.png` to `docs/assets/mlb-fan-connect-logo.png`.
 
 ### Removed
+- `.github/dependabot.yml` (and pruned its 14 auto-generated branches) to keep repository branches clean; replaced with monthly grouped manual dependency maintenance policy in `CONTRIBUTING.md`.
 - Untracked committed `.idea/` IDE configuration files and removed dead commented-out code in `MainScreen.kt`.
 - Removed hardcoded fallback Firebase UID (`6BQHSRCYU54WTOX`) and deprecated `support-annotations` dependency.
 

@@ -2,14 +2,14 @@
   <img src="docs/assets/app-icon.jpg" alt="App Icon" width="112" />
 </p>
 
-# MLB Fan Connect
+# Fan Engagement AI Middleware
 
 [![CI](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![Kotlin / Compose](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84.svg)](https://developer.android.com/compose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
 
-Personalized baseball content feed and recommendation service pairing a Kotlin/Jetpack Compose Android client with a stateless FastAPI backend and hardened Kubernetes manifests.
+Sport- and vertical-agnostic **AI fan engagement middleware** — ingest user interaction events, serve low-latency personalized content recommendations over REST, and plug into any mobile, web, or media client (shown here with a reference Kotlin/Jetpack Compose Android client and hardened Kubernetes deployment).
 
 ## Architecture
 
@@ -40,7 +40,7 @@ flowchart LR
 ├── notebooks/                     # Open-data recommendation walkthrough notebook
 ├── infra/k8s/                     # Kustomize manifests (Namespace, Deployment, Service, HPA, PDB, NetworkPolicy)
 ├── docs/                          # Architecture guide, ADRs, and original brand assets
-├── .github/                       # CI workflow, Dependabot, CODEOWNERS, PR & Issue templates
+├── .github/                       # CI workflow, CODEOWNERS, PR & Issue templates
 ├── docker-compose.yml             # Local container stack
 └── Makefile                       # Common dev and ops targets
 ```
@@ -133,6 +133,6 @@ Deploys into namespace `mlb-fan-connect` with `pod-security.kubernetes.io/enforc
 
 ## Demo & Data Policy
 
-[![MLB Fan Connect Demo](https://img.youtube.com/vi/mAoGGpBMq9g/0.jpg)](https://youtu.be/mAoGGpBMq9g)
+[![Demo Video](https://img.youtube.com/vi/mAoGGpBMq9g/0.jpg)](https://youtu.be/mAoGGpBMq9g)
 
-No restricted hackathon or proprietary league datasets are bundled or referenced. Local demos use synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py); production deployments should use first-party app events, permissively licensed open datasets (e.g., Retrosheet with required attribution, Chadwick Register under ODC-By), or commercially licensed sports feeds. Licensed under [MIT](LICENSE).
+No restricted hackathon or proprietary league datasets are bundled or referenced. Local demos use synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py); production deployments plug into your own first-party event streams, permissively licensed open datasets, or commercially licensed content/data feeds. Licensed under [MIT](LICENSE).
