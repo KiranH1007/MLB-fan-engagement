@@ -1,92 +1,99 @@
 # MLB Fan Connect
 
-**Author & Maintainer:** [Kiran Hiremath]
+[![CI](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Overview**
+Enterprise-ready monorepo for **MLB Fan Connect** — a baseball fan engagement platform combining a Kotlin / Jetpack Compose Android client with an open-source FastAPI recommendation service, hardened containerization, Kubernetes manifests, and automated CI.
 
-MLB Fan Connect is a mobile application designed to enhance the baseball fan experience. It leverages Google Cloud technologies to provide personalized content recommendations, real-time sentiment analysis (planned), and interactive features.
+## Repository Structure
 
-**Development Process**
+```text
+.
+├── apps/android/                  # Kotlin + Jetpack Compose Android client (com.mlbfanconnect.app)
+├── services/recommendation-api/   # Open-source FastAPI recommendation service + tests + Dockerfile
+├── notebooks/                     # Exploratory Colab data & recommendation notebook
+├── infra/k8s/                     # Hardened Kustomize Kubernetes manifests (Deployment, HPA, PDB)
+├── docs/                          # Architecture guide, ADRs, and brand assets
+├── .github/                       # CI workflow, Dependabot, CODEOWNERS, PR/Issue templates
+├── docker-compose.yml             # Local container runner
+└── Makefile                       # Common developer commands
+```
 
-*   **Colaboratory (Colab):** 
-    *   The core recommendation logic was initially developed and tested in Google Colaboratory. 
-    *   Colab provided a convenient environment for data exploration, model experimentation, and rapid prototyping. 
-    *   Key steps in Colab included:
-        *   Loading and preprocessing datasets from Google Cloud Storage. 
-        *   Creating data structures like `user_player_mapping` and `player_content_mapping`.
-        *   Implementing the recommendation algorithm based on user preferences and content popularity.
-        *   Testing and refining the recommendation logic.
+## Quick Start
 
-*   **Android Studio:**
-    *   The application was built using Android Studio with Kotlin as the primary language. 
-    *   Key features implemented in Android Studio include:
-        *   User authentication with Firebase Authentication.
-        *   User interface (UI) design using Jetpack Compose for a modern and responsive experience.
-        *   Navigation between screens (Login, Signup, Main, Search, Favorites).
-        *   Integration of the Cloud Function for real-time content recommendations.
-        *   Implementation of user interactions like liking, commenting, and sharing.
-        *   Basic profile functionality (displaying username, placeholder for favorite teams and followed players).
+### Recommendation API (Open Source FastAPI)
 
-**Key Technologies**
+Run tests locally (Python 3.11+):
 
-*   **Google Cloud:**
-    *   **Cloud Functions:** Serverless execution environment for the recommendation system.
-    *   **Cloud Storage:** Stores datasets and model artifacts.
-    *   **Colaboratory (Colab):** Used for initial development, testing, and data exploration.
-    *   **Firebase:** Authentication, Firestore for user data storage.
-*   **Android:** 
-    *   **Android Studio:** Integrated Development Environment (IDE).
-    *   **Kotlin:** Programming language.
-    *   **Jetpack Compose:** UI toolkit.
-*   **Libraries:**
-    *   **Python:** For data processing and recommendation logic in Colab.
-    *   **Firebase SDKs:** For authentication and database interaction.
-    *   **Gson:** For JSON parsing in the Cloud Function.
-    *   **Other relevant Android libraries:** For UI components, networking, etc.
+```bash
+python -m unittest discover -s services/recommendation-api/tests -v
+```
 
-**Data Sources**
+Start the API server locally:
 
-*   The initial dataset for content recommendations was obtained from [https://github.com/MajorLeagueBaseball/google-cloud-mlb-hackathon](https://github.com/MajorLeagueBaseball/google-cloud-mlb-hackathon). 
+```bash
+pip install -r services/recommendation-api/requirements.txt
+PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
+```
 
-**Current Features**
+Query endpoints:
 
-*   User registration and login with Firebase Authentication.
-*   Basic user profile with username (placeholder for more details).
-*   Content recommendation system powered by a Cloud Function.
-*   Simple UI with basic navigation between screens.
-*   Placeholder UI for post interactions (like, comment, share, save).
-*   **Testing:**  
-      * No extensive testing has been conducted yet. However, unit testing, UI testing, integration testing, and manual testing are planned for future development phases.
+```bash
+curl "http://127.0.0.1:8080/healthz"
+curl "http://127.0.0.1:8080/readyz"
+curl "http://127.0.0.1:8080/v1/recommendations?user_id=demo_user&limit=5"
+```
 
-**Future Enhancements**
+Or run with Docker Compose:
 
-*   **Real-time Sentiment Analysis:** Integrate Vertex AI models for real-time sentiment analysis of social media data during live games.
-*   **Interactive Features:** 
-    *   Implement live polls and Q&A sessions using Firestore and Cloud Functions.
-    *   Enable users to create and join fan groups.
-*   **Personalized Player Stats:** Implement personalized player statistics dashboards using BigQuery for data storage and analysis.
-*   **Enhanced Profile Features:** 
-    *   Allow users to update their profile information (favorite teams, followed players).
-    *   Integrate profile picture uploads with Cloud Storage.
-*   **Content Creation:** Allow users to create and share their own creative posts.
-*   **Improved UI/UX:** 
-    *   Enhance the overall user experience with better animations and visual design.
-    *   Implement accessibility features.
+```bash
+docker compose up --build
+```
 
-## Demonstration Video
+### Configuration (Environment Variables)
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `REC_API_ENVIRONMENT` | `prod` | Deployment environment label |
+| `REC_API_INDEX_PATH` | unset | Path to validated JSON recommendation index |
+| `REC_API_ALLOW_SAMPLE_DATA` | `true` | Serve built-in demo index if `INDEX_PATH` is unset/missing |
+| `REC_API_DEFAULT_LIMIT` | `10` | Default max items per request |
+| `REC_API_MAX_LIMIT` | `50` | Hard upper bound on returned items |
+| `REC_API_REQUEST_TIMEOUT_SECONDS` | `5.0` | Timeout budget for external I/O |
+| `REC_API_CORS_ORIGINS` | `""` | Comma-separated allowed CORS origins |
+
+### Android Client (`apps/android/`)
+
+- **Application ID / Package:** `com.mlbfanconnect.app`
+- **Requirements:** Android Studio + JDK 17 + Firebase `google-services.json` placed at `apps/android/app/google-services.json` (gitignored; register package `com.mlbfanconnect.app`).
+- **Custom API Endpoint:** Pass `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations` to Gradle to point the client at your deployed FastAPI service.
+
+## Kubernetes Deployment
+
+Manifests live under [`infra/k8s/`](infra/k8s/) with non-root execution, read-only root filesystem, dropped Linux capabilities, startup/readiness/liveness probes, CPU/memory requests & limits, HPA, and PDB:
+
+```bash
+kubectl apply --dry-run=client -k infra/k8s
+```
+
+## Architecture & Decisions
+
+- System overview: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- ADR 001 (monorepo layout, safe JSON index, FastAPI service): [`docs/ADRs/001-monorepo-and-recommendation-service.md`](docs/ADRs/001-monorepo-and-recommendation-service.md)
+- Legacy prototype branches are preserved under git tag `archive/legacy-colab-prototype`.
+
+## Demo Video
 
 [![MLB Fan Connect Demo](https://img.youtube.com/vi/mAoGGpBMq9g/0.jpg)](https://youtu.be/mAoGGpBMq9g)
 
-**Note:** This video demonstrates a prototype of the MLB Fan Connect application. The application is currently under development and has not been published on the Google Play Store. 
+> Prototype demonstration recorded on the initial release (`v1.0.0`).
 
-**To run the application:**
+## Data Source
 
-1. Download the APK file from [https://github.com/KiranH1007/-MLB-fan-engagement-project/releases/download/v1.0.0/mlbfanconnect.apk].
+Initial fan interaction datasets originate from the [MajorLeagueBaseball/google-cloud-mlb-hackathon](https://github.com/MajorLeagueBaseball/google-cloud-mlb-hackathon) repository.
 
-2. Enable "Unknown Sources" in your device's settings (under "Security" or "Privacy").
-3. Locate and install the downloaded APK file.
+## Contributing & Security
 
-## Limitations
-
-* The profile section currently only displays the username. Functionality for adding favorite teams and followed players will be implemented in the future.
-* The recommendation system is currently based on a static dataset. Real-time data integration and updates will be explored in future versions.
+- Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening a pull request.
+- Report vulnerabilities privately per [`SECURITY.md`](SECURITY.md).
+- Licensed under the [MIT License](LICENSE).

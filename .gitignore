@@ -1,0 +1,44 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*.iml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+google-services.json
+*.jks
+*.keystore
+
+# Data & Legacy Artifacts
+*.pkl
+*.parquet
+*.log
+
+# Android / Gradle
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/local.properties
+apps/android/captures/
+apps/android/.cxx/
+*.apk
+*.aab
+*.dex
+*.class

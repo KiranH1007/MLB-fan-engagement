@@ -1,0 +1,22 @@
+services:
+  recommendation-api:
+    build:
+      context: ./services/recommendation-api
+      dockerfile: Dockerfile
+    image: mlb-fan-connect-recommendation-api:1.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      REC_API_ENVIRONMENT: dev
+      REC_API_ALLOW_SAMPLE_DATA: "true"
+      REC_API_DEFAULT_LIMIT: "10"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
