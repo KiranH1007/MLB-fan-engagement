@@ -39,33 +39,33 @@ class RecommendationIndex:
 
 
 def build_sample_index() -> RecommendationIndex:
-    """Returns a small, deterministic index for local development and smoke tests."""
+    """Returns a small, deterministic, trademark-free index for local dev and tests."""
     return RecommendationIndex(
         user_players={
-            "demo_user": ("player_ohtani", "player_judge"),
-            "fan_west": ("player_ohtani", "player_betts"),
+            "demo_user": ("player_01", "player_02"),
+            "fan_west": ("player_01", "player_03"),
         },
         player_content={
-            "player_ohtani": (
-                "video:ohtani-walkoff-homer",
-                "article:ohtani-two-way-breakdown",
-                "video:dodgers-ninth-inning-rally",
+            "player_01": (
+                "video:ninth-inning-walkoff",
+                "article:two-way-player-breakdown",
+                "video:late-inning-rally",
             ),
-            "player_judge": (
-                "video:judge-upper-deck-blast",
-                "article:al-mvp-race-update",
+            "player_02": (
+                "video:upper-deck-homer",
+                "article:season-mvp-race-update",
             ),
-            "player_betts": (
-                "video:betts-diving-catch",
+            "player_03": (
+                "video:diving-outfield-catch",
                 "article:leadoff-splits-analysis",
             ),
         },
         popular_content=(
-            "video:ohtani-walkoff-homer",
-            "video:judge-upper-deck-blast",
-            "video:betts-diving-catch",
-            "article:al-mvp-race-update",
-            "article:ohtani-two-way-breakdown",
+            "video:ninth-inning-walkoff",
+            "video:upper-deck-homer",
+            "video:diving-outfield-catch",
+            "article:season-mvp-race-update",
+            "article:two-way-player-breakdown",
         ),
     )
 

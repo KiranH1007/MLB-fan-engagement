@@ -75,7 +75,7 @@ class TestRecommender(unittest.TestCase):
         self.assertEqual(source2, "personalized")
         self.assertEqual(first, second)
         self.assertEqual(len(first), 3)
-        self.assertEqual(first[0], "video:ohtani-walkoff-homer")
+        self.assertEqual(first[0], "video:ninth-inning-walkoff")
 
     def test_unknown_user_falls_back_to_popular(self) -> None:
         service = RecommenderService(build_sample_index())

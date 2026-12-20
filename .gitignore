@@ -27,6 +27,7 @@ google-services.json
 *.keystore
 
 # Data & Legacy Artifacts
+artifacts/
 *.pkl
 *.parquet
 *.log

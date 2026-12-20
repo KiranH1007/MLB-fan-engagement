@@ -18,7 +18,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val apiBaseUrl = (project.findProperty("RECOMMENDATION_API_URL") as? String)
-            ?: "https://us-central1-mlbfanengagementapp.cloudfunctions.net/recommend_content_cloud_function1"
+            ?: "https://api.example.com/v1/recommendations"
         buildConfigField("String", "RECOMMENDATION_API_URL", "\"$apiBaseUrl\"")
     }
 

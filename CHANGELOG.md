@@ -5,6 +5,9 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 ## [Unreleased]
 
 ### Added
+- Original trademark-free adaptive Android launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_round.xml`) and brand mark (`docs/assets/app-icon.jpg`).
+- Synthetic event generator (`scripts/generate_sample_data.py`) for local end-to-end testing without restricted third-party data.
+- ADR 003 (`docs/ADRs/003-open-data-and-brand-assets.md`) documenting removal of restricted hackathon references and open-data alternatives.
 - Streaming CLI ETL entrypoint (`python -m recommendation_api.data_pipeline --input ... --output ...`) handling JSON arrays, single objects, and JSONL directories, plus Docker Compose healthcheck.
 - `X-Request-ID` correlation propagation and `X-Response-Time-Ms` middleware in `services/recommendation-api/`.
 - Kubernetes `namespace.yaml` enforcing Pod Security Admission (`restricted`) and default-deny `networkpolicy.yaml`.

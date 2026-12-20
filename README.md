@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/app-icon.jpg" alt="App Icon" width="112" />
+</p>
+
 # MLB Fan Connect
 
 [![CI](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml)
@@ -30,11 +34,12 @@ flowchart LR
 
 ```text
 .
-├── apps/android/                  # Android client (com.mlbfanconnect.app)
+├── apps/android/                  # Android client (com.mlbfanconnect.app) + adaptive vector icon
 ├── services/recommendation-api/   # FastAPI recommendation service + tests + Dockerfile
-├── notebooks/                     # Exploratory Colab recommendation notebook
+├── scripts/                       # Trademark-free synthetic event generator
+├── notebooks/                     # Open-data recommendation walkthrough notebook
 ├── infra/k8s/                     # Kustomize manifests (Namespace, Deployment, Service, HPA, PDB, NetworkPolicy)
-├── docs/                          # Architecture guide, ADRs, and brand assets
+├── docs/                          # Architecture guide, ADRs, and original brand assets
 ├── .github/                       # CI workflow, Dependabot, CODEOWNERS, PR & Issue templates
 ├── docker-compose.yml             # Local container stack
 └── Makefile                       # Common dev and ops targets
@@ -52,9 +57,10 @@ python -m unittest discover -s services/recommendation-api/tests -v
 pip install -r services/recommendation-api/requirements.txt
 PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
 
-# Build a JSON recommendation index from raw JSON/JSONL files
+# Generate trademark-free synthetic events and build a JSON recommendation index
+python scripts/generate_sample_data.py --output artifacts/synthetic_events.jsonl
 PYTHONPATH=services/recommendation-api/src python -m recommendation_api.data_pipeline \
-  --input path/to/interactions --output artifacts/recommendation_index.json
+  --input artifacts/synthetic_events.jsonl --output artifacts/recommendation_index.json
 
 # Or run via Docker Compose
 docker compose up --build
@@ -78,9 +84,9 @@ curl -s "http://127.0.0.1:8080/v1/recommendations?user_id=demo_user&limit=3"
 {
   "user_id": "demo_user",
   "recommendations": [
-    "video:ohtani-walkoff-homer",
-    "video:judge-upper-deck-blast",
-    "article:al-mvp-race-update"
+    "video:ninth-inning-walkoff",
+    "video:upper-deck-homer",
+    "article:season-mvp-race-update"
   ],
   "source": "personalized"
 }
@@ -120,12 +126,13 @@ Deploys into namespace `mlb-fan-connect` with `pod-security.kubernetes.io/enforc
 - [Architecture](docs/ARCHITECTURE.md)
 - [ADR 001 — Monorepo & FastAPI Service](docs/ADRs/001-monorepo-and-recommendation-service.md)
 - [ADR 002 — Dec 2026 Runtime, PSA Restricted & Upgrade Path](docs/ADRs/002-dec-2026-runtime-and-psa-restricted.md)
+- [ADR 003 — Open-Data Pivot & Original Brand Assets](docs/ADRs/003-open-data-and-brand-assets.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 - Legacy prototype branches are archived under git tag `archive/legacy-colab-prototype`.
 
-## Demo & Data Source
+## Demo & Data Policy
 
 [![MLB Fan Connect Demo](https://img.youtube.com/vi/mAoGGpBMq9g/0.jpg)](https://youtu.be/mAoGGpBMq9g)
 
-Initial interaction datasets come from [MajorLeagueBaseball/google-cloud-mlb-hackathon](https://github.com/MajorLeagueBaseball/google-cloud-mlb-hackathon). Licensed under [MIT](LICENSE).
+No restricted hackathon or proprietary league datasets are bundled or referenced. Local demos use synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py); production deployments should use first-party app events, permissively licensed open datasets (e.g., Retrosheet with required attribution, Chadwick Register under ODC-By), or commercially licensed sports feeds. Licensed under [MIT](LICENSE).
