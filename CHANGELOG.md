@@ -5,6 +5,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 ## [Unreleased]
 
 ### Added
+- Streaming CLI ETL entrypoint (`python -m recommendation_api.data_pipeline --input ... --output ...`) handling JSON arrays, single objects, and JSONL directories, plus Docker Compose healthcheck.
 - `X-Request-ID` correlation propagation and `X-Response-Time-Ms` middleware in `services/recommendation-api/`.
 - Kubernetes `namespace.yaml` enforcing Pod Security Admission (`restricted`) and default-deny `networkpolicy.yaml`.
 - ADR 002 (`docs/ADRs/002-dec-2026-runtime-and-psa-restricted.md`) capturing Dec 2026 runtime upgrades and the deferred Android AGP 9.x migration path.

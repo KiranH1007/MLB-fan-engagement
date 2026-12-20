@@ -52,6 +52,10 @@ python -m unittest discover -s services/recommendation-api/tests -v
 pip install -r services/recommendation-api/requirements.txt
 PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
 
+# Build a JSON recommendation index from raw JSON/JSONL files
+PYTHONPATH=services/recommendation-api/src python -m recommendation_api.data_pipeline \
+  --input path/to/interactions --output artifacts/recommendation_index.json
+
 # Or run via Docker Compose
 docker compose up --build
 ```

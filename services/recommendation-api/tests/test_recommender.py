@@ -14,7 +14,11 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from recommendation_api.config import Settings  # noqa: E402
-from recommendation_api.data_pipeline import build_index_from_records, write_index_json  # noqa: E402
+from recommendation_api.data_pipeline import (  # noqa: E402
+    build_index_from_records,
+    main as pipeline_main,
+    write_index_json,
+)
 from recommendation_api.main import create_app  # noqa: E402
 from recommendation_api.recommender import (  # noqa: E402
     RecommenderService,
@@ -119,6 +123,21 @@ class TestRecommender(unittest.TestCase):
             bad.write_text('{"wrong": []}', encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_index_from_json(bad)
+
+    def test_data_pipeline_cli_streams_jsonl(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            in_file = Path(tmp) / "events.jsonl"
+            out_file = Path(tmp) / "index.json"
+            lines = [
+                json.dumps({"user_id": "u9", "followed_player_ids": "p9", "player_tags": "p9", "content_id": "video:walkoff"}),
+                json.dumps({"user_id": "u9", "followed_player_ids": "p9", "player_tags": "p9", "content_type": "article", "slug": "Box-Score"}),
+            ]
+            in_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            exit_code = pipeline_main(["--input", str(in_file), "--output", str(out_file), "--max-popular", "5"])
+            self.assertEqual(exit_code, 0)
+            loaded = load_index_from_json(out_file)
+            self.assertEqual(loaded.user_players["u9"], ("p9",))
+            self.assertIn("article:box-score", loaded.player_content["p9"])
 
 
 class TestApiEndpoints(unittest.TestCase):

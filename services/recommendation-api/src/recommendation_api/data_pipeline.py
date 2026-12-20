@@ -6,10 +6,12 @@ without requiring Colab or unsafe ``pickle`` serialization.
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Iterable, Mapping
+from typing import Iterable, Iterator, Mapping
 
 
 def build_index_from_records(records: Iterable[Mapping[str, object]], max_popular: int = 100) -> dict[str, object]:
@@ -73,3 +75,91 @@ def write_index_json(index_data: Mapping[str, object], output_path: Path) -> Non
     """
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(index_data, separators=(",", ":")), encoding="utf-8")
+
+
+def iter_json_records(input_path: Path) -> Iterator[Mapping[str, object]]:
+    """Streams interaction records from a JSON/JSONL file or directory.
+
+    Handles JSON arrays, single JSON objects, and newline-delimited JSON
+    without loading entire directories into memory at once.
+
+    Args:
+        input_path: Path to a ``.json``/``.jsonl`` file or directory containing them.
+
+    Yields:
+        Individual interaction record dictionaries.
+
+    Raises:
+        FileNotFoundError: If ``input_path`` does not exist.
+    """
+    if not input_path.exists():
+        raise FileNotFoundError(f"Input path not found: {input_path}")
+
+    files = sorted(
+        p for p in ([input_path] if input_path.is_file() else input_path.rglob("*"))
+        if p.is_file() and p.suffix.lower() in {".json", ".jsonl"}
+    )
+    for file_path in files:
+        with file_path.open("r", encoding="utf-8") as handle:
+            first_char = ""
+            while True:
+                ch = handle.read(1)
+                if not ch or not ch.isspace():
+                    first_char = ch
+                    break
+            handle.seek(0)
+            if not first_char:
+                continue
+            if file_path.suffix.lower() == ".jsonl":
+                for line in handle:
+                    stripped = line.strip()
+                    if stripped:
+                        item = json.loads(stripped)
+                        if isinstance(item, dict):
+                            yield item
+                continue
+            try:
+                payload = json.load(handle)
+                if isinstance(payload, list):
+                    for item in payload:
+                        if isinstance(item, dict):
+                            yield item
+                elif isinstance(payload, dict):
+                    yield payload
+            except json.JSONDecodeError:
+                handle.seek(0)
+                for line in handle:
+                    stripped = line.strip()
+                    if stripped:
+                        item = json.loads(stripped)
+                        if isinstance(item, dict):
+                            yield item
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint that builds a JSON recommendation index from raw files.
+
+    Args:
+        argv: Optional CLI argument list; defaults to ``sys.argv[1:]``.
+
+    Returns:
+        Process exit code (``0`` on success).
+    """
+    parser = argparse.ArgumentParser(description="Build a safe JSON recommendation index from JSON/JSONL records.")
+    parser.add_argument("--input", required=True, type=Path, help="Input JSON/JSONL file or directory.")
+    parser.add_argument("--output", required=True, type=Path, help="Output JSON index artifact path.")
+    parser.add_argument("--max-popular", type=int, default=100, help="Max globally popular fallback items.")
+    args = parser.parse_args(argv)
+
+    index_data = build_index_from_records(iter_json_records(args.input), max_popular=args.max_popular)
+    write_index_json(index_data, args.output)
+    print(
+        f"Wrote index to {args.output} "
+        f"(users={len(index_data['user_players'])}, players={len(index_data['player_content'])}, "
+        f"popular={len(index_data['popular_content'])})"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
