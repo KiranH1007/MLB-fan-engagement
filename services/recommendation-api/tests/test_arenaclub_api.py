@@ -285,6 +285,54 @@ class TestArenaClubApi(unittest.TestCase):
         self.assertEqual(len(index_data["user_players"]), 10)
         self.assertGreater(len(index_data["popular_content"]), 0)
 
+    def test_web_ui_served_for_browsers_and_app_route(self) -> None:
+        app = create_app(Settings(allow_sample_data=True))
+
+        async def fetch_raw(path: str, accept: str) -> tuple[int, str, str]:
+            msgs: list[dict] = []
+
+            async def receive() -> dict:
+                return {"type": "http.disconnect"}
+
+            async def send(msg: dict) -> None:
+                msgs.append(msg)
+
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "http",
+                "path": path,
+                "raw_path": path.encode("utf-8"),
+                "query_string": b"",
+                "headers": [(b"accept", accept.encode("utf-8"))],
+                "client": ("127.0.0.1", 1),
+                "server": ("testserver", 80),
+            }
+            await app(scope, receive, send)
+            start = next(m for m in msgs if m["type"] == "http.response.start")
+            headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in start.get("headers", [])}
+            body = b"".join(m.get("body", b"") for m in msgs if m["type"] == "http.response.body").decode("utf-8")
+            return start["status"], headers.get("content-type", ""), body
+
+        async def run() -> None:
+            async with app.router.lifespan_context(app):
+                st, ctype, html = await fetch_raw("/app", "text/html")
+                self.assertEqual(st, 200)
+                self.assertIn("text/html", ctype)
+                self.assertIn("ArenaClub", html)
+
+                st, ctype, html = await fetch_raw("/", "text/html,application/xhtml+xml")
+                self.assertEqual(st, 200)
+                self.assertIn("text/html", ctype)
+
+                st, ctype, body = await fetch_raw("/", "application/json")
+                self.assertEqual(st, 400)
+                self.assertIn("user_id", body)
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,8 +10,10 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 
 from .club_store import ClubStore, PostSnapshot, build_default_club_store
+from .web_ui import ARENACLUB_HTML
 from .config import Settings
 from .models import (
     ClubListResponse,
@@ -383,14 +385,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             followed_club_ids=followed_club_ids,
         )
 
-    @app.get("/", response_model=RecommendationResponse, include_in_schema=False)
-    def legacy_root_recommendations(
+    @app.get("/app", response_class=HTMLResponse, include_in_schema=False)
+    def web_app() -> HTMLResponse:
+        """Serves the interactive ArenaClub web preview UI."""
+        return HTMLResponse(content=ARENACLUB_HTML)
+
+    @app.get("/", include_in_schema=False)
+    def root(
         request: Request,
         user_id: str | None = Query(default=None, min_length=1, max_length=128),
         userid: str | None = Query(default=None, min_length=1, max_length=128),
         limit: int = Query(default=cfg.default_limit, ge=1, le=cfg.max_limit),
-    ) -> RecommendationResponse:
-        """Backward-compatible endpoint matching the legacy Cloud Function contract."""
+    ):
+        """Serves the ArenaClub web UI for browsers, or legacy recommendations JSON for API callers."""
+        accept = request.headers.get("accept", "")
+        if not user_id and not userid and "text/html" in accept:
+            return HTMLResponse(content=ARENACLUB_HTML)
         return get_recommendations(request=request, user_id=user_id, userid=userid, limit=limit)
 
     return app
