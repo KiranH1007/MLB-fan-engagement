@@ -435,6 +435,45 @@ class ClubStore:
             total_followers = club.base_followers + self._club_live_followers[club_id]
             return total_followers, already_following, sorted(existing)
 
+    def unfollow_club(self, user_id: str, club_id: str) -> tuple[int, bool, list[str]]:
+        """Removes a club follow for ``user_id`` and updates follower counts.
+
+        Idempotent: unfollowing a club the user does not follow is a safe no-op.
+
+        Args:
+            user_id: Non-empty fan identifier.
+            club_id: Existing fan club identifier.
+
+        Returns:
+            Tuple ``(follower_count, was_following, followed_club_ids)``.
+
+        Raises:
+            KeyError: If ``club_id`` does not exist.
+        """
+        with self._lock:
+            club = self._clubs.get(club_id)
+            if club is None:
+                raise KeyError(f"Unknown club_id: {club_id}")
+
+            existing = self._user_clubs.get(user_id)
+            was_following = False
+            if existing is not None and club_id in existing:
+                existing.remove(club_id)
+                was_following = True
+                if self._club_live_followers.get(club_id, 0) > 0:
+                    self._club_live_followers[club_id] -= 1
+                if not existing:
+                    self._user_clubs.pop(user_id, None)
+                    remaining: list[str] = []
+                else:
+                    self._user_clubs.move_to_end(user_id)
+                    remaining = sorted(existing)
+            else:
+                remaining = sorted(existing) if existing else []
+
+            total_followers = club.base_followers + self._club_live_followers[club_id]
+            return total_followers, was_following, remaining
+
     def get_feed(
         self,
         user_id: str,

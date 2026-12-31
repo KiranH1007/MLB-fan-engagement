@@ -111,7 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=origins,
             allow_credentials=False,
-            allow_methods=["GET", "POST"],
+            allow_methods=["GET", "POST", "DELETE"],
             allow_headers=["Content-Type", "Accept"],
         )
 
@@ -408,6 +408,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             club_id=club_id,
             follower_count=follower_count,
             already_following=already_following,
+            followed_club_ids=followed_ids,
+        )
+
+    @app.delete("/v1/clubs/{club_id}/follow", response_model=FollowClubResponse, tags=["clubs"])
+    def unfollow_club(
+        request: Request,
+        club_id: str,
+        user_id: str = Query(..., min_length=1, max_length=128),
+    ) -> FollowClubResponse:
+        """Unfollows a fan club for ``user_id`` (idempotent)."""
+        resolved_user = user_id.strip()
+        if not resolved_user:
+            raise HTTPException(status_code=400, detail="Missing required query parameter: user_id")
+        try:
+            follower_count, _, followed_ids = _get_club_store(request).unfollow_club(resolved_user, club_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Club not found: {club_id}") from exc
+        return FollowClubResponse(
+            user_id=resolved_user,
+            club_id=club_id,
+            follower_count=follower_count,
+            already_following=False,
             followed_club_ids=followed_ids,
         )
 

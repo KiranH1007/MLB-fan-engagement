@@ -117,6 +117,14 @@ object ArenaClubApiClient {
             FollowClubResponse::class.java
         )
 
+    suspend fun unfollowClub(clubId: String, userId: String): Result<FollowClubResponse> =
+        request(
+            "DELETE",
+            "/v1/clubs/${encode(clubId)}/follow?user_id=${encode(userId)}",
+            null,
+            FollowClubResponse::class.java
+        )
+
     private fun buildClubsPath(sport: String?): String =
         if (sport.isNullOrBlank()) "/v1/clubs" else "/v1/clubs?sport=${encode(sport)}"
 

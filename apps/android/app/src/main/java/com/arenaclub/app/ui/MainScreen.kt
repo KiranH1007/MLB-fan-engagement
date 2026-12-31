@@ -461,7 +461,26 @@ fun ClubsScreen(navController: NavController) {
                                         Text("${club.sport.uppercase()} · ${club.city}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                                     }
                                     if (isFollowing) {
-                                        OutlinedButton(onClick = {}) { Text("Following") }
+                                        OutlinedButton(onClick = {
+                                            if (userId.isBlank()) return@OutlinedButton
+                                            scope.launch {
+                                                ArenaClubApiClient.unfollowClub(club.clubId, userId)
+                                                    .onSuccess { res ->
+                                                        followedIds = res.followedClubIds.toSet()
+                                                        clubs = clubs.map { existing ->
+                                                            if (existing.clubId == res.clubId) {
+                                                                existing.copy(followerCount = res.followerCount)
+                                                            } else {
+                                                                existing
+                                                            }
+                                                        }
+                                                        Toast.makeText(context, "Unfollowed ${club.name}", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    .onFailure { err ->
+                                                        Toast.makeText(context, "Unfollow failed: ${err.message}", Toast.LENGTH_SHORT).show()
+                                                    }
+                                            }
+                                        }) { Text("Following") }
                                     } else {
                                         Button(onClick = {
                                             if (userId.isBlank()) {

@@ -400,7 +400,7 @@ ARENACLUB_HTML = """<!doctype html>
         <button class="tab active" data-tab="feed">Home Feed</button>
         <button class="tab" data-tab="clubs">Fan Clubs</button>
         <button class="tab" data-tab="polls">Match Polls</button>
-        <button class="tab" data-tab="leaderboard">Standings</button>
+        <button class="tab" data-tab="leaderboard">Leaderboard</button>
         <button class="tab" data-tab="profile">Profile</button>
         <button class="tab" data-tab="saved">Saved (<span id="savedCount">0</span>)</button>
       </div>
@@ -718,7 +718,7 @@ ARENACLUB_HTML = """<!doctype html>
       } else if (state.tab === "leaderboard") {
         root.innerHTML = `
           <div class="card">
-            <h3 class="headline">Club Standings</h3>
+            <h3 class="headline">Leaderboard</h3>
             <div class="meta">Ranked by posts, match predictions, comments, and likes.</div>
             <div class="grid" style="gap:8px;margin-top:6px;">
               ${state.leaderboard.map((e) => `
@@ -864,15 +864,23 @@ ARENACLUB_HTML = """<!doctype html>
       const followBtn = event.target.closest("[data-follow]");
       if (followBtn) {
         const clubId = followBtn.dataset.follow;
+        const isFollowing = state.followedIds.has(clubId);
         try {
-          const res = await api(`/v1/clubs/${encodeURIComponent(clubId)}/follow`, {
-            method: "POST",
-            body: JSON.stringify({ user_id: state.userId }),
-          });
-          showToast(res.already_following ? "Already following club" : `Following ${clubName(clubId)}!`);
+          if (isFollowing) {
+            await api(`/v1/clubs/${encodeURIComponent(clubId)}/follow?user_id=${encodeURIComponent(state.userId)}`, {
+              method: "DELETE",
+            });
+            showToast(`Unfollowed ${clubName(clubId)}`);
+          } else {
+            const res = await api(`/v1/clubs/${encodeURIComponent(clubId)}/follow`, {
+              method: "POST",
+              body: JSON.stringify({ user_id: state.userId }),
+            });
+            showToast(res.already_following ? "Already following club" : `Following ${clubName(clubId)}`);
+          }
           await loadAll(false);
         } catch (err) {
-          showToast("Follow failed: " + err.message);
+          showToast((isFollowing ? "Unfollow" : "Follow") + " failed: " + err.message);
         }
         return;
       }

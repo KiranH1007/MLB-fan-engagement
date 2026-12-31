@@ -461,6 +461,28 @@ class TestArenaClubApi(unittest.TestCase):
                 self.assertEqual(st, 200)
                 self.assertEqual(fb_wallet["poll_coins"], 10)
 
+                # Unfollow club decrements follower count and is idempotent
+                st, f_res, _ = await _asgi_request(
+                    app, "POST", "/v1/clubs/cricket_mumbai_strikers/follow",
+                    body=json.dumps({"user_id": "fan_toggle"}).encode("utf-8"),
+                )
+                self.assertEqual(st, 200)
+                self.assertIn("cricket_mumbai_strikers", f_res["followed_club_ids"])
+                followed_count = f_res["follower_count"]
+
+                st, u_res, _ = await _asgi_request(
+                    app, "DELETE", "/v1/clubs/cricket_mumbai_strikers/follow", "user_id=fan_toggle"
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(u_res["follower_count"], followed_count - 1)
+                self.assertNotIn("cricket_mumbai_strikers", u_res["followed_club_ids"])
+
+                st, u_again, _ = await _asgi_request(
+                    app, "DELETE", "/v1/clubs/cricket_mumbai_strikers/follow", "user_id=fan_toggle"
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(u_again["follower_count"], followed_count - 1)
+
         asyncio.run(run())
 
     def test_sqlite_poll_store_toss_lock_and_ttl_purge(self) -> None:
