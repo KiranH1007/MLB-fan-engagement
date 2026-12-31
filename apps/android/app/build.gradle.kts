@@ -6,24 +6,29 @@ plugins {
 }
 
 android {
-    namespace = "com.mlbfanconnect.app"
+    namespace = "com.arenaclub.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.mlbfanconnect.app"
+        applicationId = "com.arenaclub.app"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val apiBaseUrl = (project.findProperty("RECOMMENDATION_API_URL") as? String)
-            ?: "https://api.example.com/v1/recommendations"
-        buildConfigField("String", "RECOMMENDATION_API_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
+        debug {
+            val debugApiUrl = (project.findProperty("ARENA_CLUB_API_URL") as? String)
+                ?: "http://10.0.2.2:8080"
+            buildConfigField("String", "ARENA_CLUB_API_URL", "\"$debugApiUrl\"")
+        }
         release {
+            val releaseApiUrl = (project.findProperty("ARENA_CLUB_API_URL") as? String)
+                ?: "https://api.example.com"
+            buildConfigField("String", "ARENA_CLUB_API_URL", "\"$releaseApiUrl\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

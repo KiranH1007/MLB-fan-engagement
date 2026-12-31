@@ -40,7 +40,7 @@ def _load_service(settings: Settings) -> RecommenderService:
         logger.info("Loading recommendation index from %s", settings.index_path)
         return RecommenderService(load_index_from_json(settings.index_path))
     if settings.allow_sample_data:
-        logger.warning("Index path unset or missing; falling back to sample dataset.")
+        logger.info("Index path unset or missing; using built-in Cricket + Football sample dataset.")
         return RecommenderService(build_sample_index())
     raise RuntimeError("Recommendation index missing and REC_API_ALLOW_SAMPLE_DATA is false.")
 

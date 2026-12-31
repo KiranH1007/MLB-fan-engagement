@@ -120,9 +120,9 @@ curl -s "http://127.0.0.1:8080/v1/recommendations?user_id=demo_user&limit=3"
 {
   "user_id": "demo_user",
   "recommendations": [
-    "video:ninth-inning-walkoff",
-    "video:upper-deck-homer",
-    "article:season-mvp-race-update"
+    "video:last-over-yorker-spell",
+    "video:stoppage-time-winner",
+    "article:high-press-transition-analysis"
   ],
   "source": "personalized"
 }
@@ -144,7 +144,7 @@ All settings use the `REC_API_` prefix (see [`config.py`](services/recommendatio
 
 ### Android Client
 
-`apps/android/` contains the Kotlin and Jetpack Compose client (currently retaining the legacy application package `com.mlbfanconnect.app` until Firebase is re-registered for `com.arenaclub.app`). Supply `apps/android/app/google-services.json` locally and override the backend endpoint via `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations`.
+`apps/android/` contains the Kotlin and Jetpack Compose client (`com.arenaclub.app`), wired to the live ArenaClub endpoints (`/v1/clubs`, `/v1/feed`, `/v1/posts`, `/like`, `/follow`) via `ArenaClubApiClient`. Register `com.arenaclub.app` in Firebase, place `google-services.json` locally at `apps/android/app/google-services.json`, and start the backend on port `8080` — debug builds default to `http://10.0.2.2:8080` (override via `-PARENA_CLUB_API_URL=https://your-host`). Release builds enforce HTTPS (`usesCleartextTraffic="false"`).
 
 ---
 

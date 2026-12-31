@@ -126,6 +126,6 @@ Android Client (apps/android) renders club moments, victory cards, and reactions
 | --- | --- | --- | --- |
 | 1 | `[NEED: interview data]` Do Cricket and Football fans want structured victory-stat templates (e.g., player-of-the-match cards) more than freeform text posts? | Founder / PM | +2 weeks |
 | 2 | `[NEED: moderation design]` What lightweight reporting, profanity filtering, and rate-limiting rules launch before public user-generated posts? | Eng / Trust & Safety | Before Phase 1 |
-| 3 | `[NEED: brand & Firebase]` Confirm final Android package rename (`com.mlbfanconnect.app` → `com.arenaclub.app`) and re-register Firebase project. | Founder / Eng | Next sprint |
+| 3 | Android package renamed to `com.arenaclub.app`; re-register Firebase app and add local `google-services.json`. | Founder / Eng | Ready for local run |
 | 4 | `[NEED: persistence choice]` Select Postgres vs. Firestore for durable posts, follows, polls, and likes beyond the 5,000-post in-memory v1 store. | Eng | Phase 1 |
 | 5 | `[NEED: legal check]` Verify exact StatsBomb Open Data attribution placement and ensure zero real-world club/athlete trademark misuse prior to public launch. | Founder | Before Phase 2 |

@@ -5,6 +5,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 ## [Unreleased]
 
 ### Added
+- Android `ArenaClubApiClient.kt` wired to `/v1/clubs`, `/v1/feed`, `/v1/posts`, `/v1/posts/{id}/like`, and `/v1/clubs/{id}/follow` with 5s timeouts and 1 MiB response cap, plus debug-only `network_security_config.xml` for emulator `10.0.2.2:8080`.
 - Product discovery pack under `docs/product/` (`01-market-research.md`, `02-user-research.md`, `03-prd.md`, `04-prd-review.md`).
 - Original trademark-free adaptive Android launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_round.xml`) and brand mark (`docs/assets/app-icon.jpg`).
 - Synthetic event generator (`scripts/generate_sample_data.py`) for local end-to-end testing without restricted third-party data.

@@ -109,7 +109,7 @@ sequenceDiagram
 
 | Path | Responsibility | Notes |
 | --- | --- | --- |
-| `apps/android/` | Kotlin and Jetpack Compose Material 3 client | Uses Firebase Auth and Firestore without hardcoded fallback user IDs. Currently retains legacy package `com.mlbfanconnect.app` until Firebase is re-registered for `com.arenaclub.app`. |
+| `apps/android/` | Kotlin and Jetpack Compose Material 3 client (`com.arenaclub.app`) | Uses Firebase Auth/Firestore, `ArenaClubApiClient` (`/v1/clubs`, `/v1/feed`, `/v1/posts`, `/like`, `/follow`), and debug-only cleartext config for `10.0.2.2:8080`. |
 | `services/recommendation-api/` | Stateless FastAPI backend service (`python:3.14-slim`) | Loads validated JSON index once at startup; exposes health probes and recommendation routes on this branch, with fan-club/post/feed routes tracked on `feat/arenaclub-core-api`. |
 | `services/recommendation-api/src/recommendation_api/data_pipeline.py` | Streaming `O(n)` JSON/JSONL ETL | Produces compact JSON artifacts (`user_players`, `player_content`, `popular_content`) with deduplicated sets. |
 | `scripts/generate_sample_data.py` | Local dev and CI event generator | Emits deterministic synthetic JSONL events with zero copyrighted logos or scraped data. |

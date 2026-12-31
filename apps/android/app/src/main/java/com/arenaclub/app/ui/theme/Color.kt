@@ -1,4 +1,4 @@
-package com.mlbfanconnect.app.ui.theme
+package com.arenaclub.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

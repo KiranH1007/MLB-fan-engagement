@@ -39,33 +39,39 @@ class RecommendationIndex:
 
 
 def build_sample_index() -> RecommendationIndex:
-    """Returns a small, deterministic, trademark-free index for local dev and tests."""
+    """Returns a deterministic, trademark-free Cricket + Football sample index."""
     return RecommendationIndex(
         user_players={
-            "demo_user": ("player_01", "player_02"),
-            "fan_west": ("player_01", "player_03"),
+            "demo_user": ("athlete_c01", "athlete_f01"),
+            "fan_cricket": ("athlete_c01", "athlete_c03"),
+            "fan_football": ("athlete_f01", "athlete_f03"),
         },
         player_content={
-            "player_01": (
-                "video:ninth-inning-walkoff",
-                "article:two-way-player-breakdown",
-                "video:late-inning-rally",
+            "athlete_c01": (
+                "video:last-over-yorker-spell",
+                "article:death-overs-economy-breakdown",
+                "highlight:powerplay-double-wicket",
             ),
-            "player_02": (
-                "video:upper-deck-homer",
-                "article:season-mvp-race-update",
+            "athlete_c03": (
+                "video:unbeaten-88-chase-finish",
+                "article:strike-rate-vs-chase-pressure",
             ),
-            "player_03": (
-                "video:diving-outfield-catch",
-                "article:leadoff-splits-analysis",
+            "athlete_f01": (
+                "video:stoppage-time-winner",
+                "article:high-press-transition-analysis",
+            ),
+            "athlete_f03": (
+                "video:counterattack-brace",
+                "article:european-night-player-ratings",
             ),
         },
         popular_content=(
-            "video:ninth-inning-walkoff",
-            "video:upper-deck-homer",
-            "video:diving-outfield-catch",
-            "article:season-mvp-race-update",
-            "article:two-way-player-breakdown",
+            "video:last-over-yorker-spell",
+            "video:stoppage-time-winner",
+            "video:unbeaten-88-chase-finish",
+            "video:counterattack-brace",
+            "article:high-press-transition-analysis",
+            "article:death-overs-economy-breakdown",
         ),
     )
 

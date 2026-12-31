@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "mlb-fan-connect"
+rootProject.name = "arena-club"
 include(":app")
  

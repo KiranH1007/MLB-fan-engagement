@@ -1,5 +1,5 @@
 
-package com.mlbfanconnect.app
+package com.arenaclub.app
 import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
@@ -17,23 +17,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
-import com.mlbfanconnect.app.ui.FavoritesScreen
-import com.mlbfanconnect.app.ui.MainScreen
-import com.mlbfanconnect.app.ui.SearchScreen
-import com.mlbfanconnect.app.ui.theme.MlbFanConnectTheme
+import com.arenaclub.app.ui.ClubsScreen
+import com.arenaclub.app.ui.FavoritesScreen
+import com.arenaclub.app.ui.MainScreen
+import com.arenaclub.app.ui.theme.ArenaClubTheme
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.FirebaseFirestore
 
-/** Launcher activity hosting Compose navigation for MLB Fan Connect. */
+/** Launcher activity hosting Compose navigation for ArenaClub. */
 class LoginActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MlbFanConnectTheme {
+            ArenaClubTheme {
                 Scaffold { innerPadding ->
                     Surface(
                         modifier = Modifier
@@ -62,8 +62,8 @@ fun Navigation() {
         composable("main_screen") {
             MainScreen(navController = navController)
         }
-        composable("search_screen") {
-            SearchScreen()
+        composable("clubs_screen") {
+            ClubsScreen(navController = navController)
         }
         composable("favorites_screen") {
             FavoritesScreen()
@@ -84,7 +84,7 @@ fun LoginScreen(navController: NavHostController) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(text = "MLB Fan Connect", color = Color.Black, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Text(text = "ArenaClub", color = Color.Black, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(16.dp))
 
         TextField(
