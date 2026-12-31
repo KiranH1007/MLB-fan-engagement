@@ -527,7 +527,7 @@ ZINGSQUAD_HTML = """<!doctype html>
       <div class="tab-group">
         <button class="tab active" data-tab="feed">Home Feed</button>
         <button class="tab" data-tab="squads">Squad Rooms</button>
-        <button class="tab" data-tab="polls">Match Calls</button>
+        <button class="tab" data-tab="polls">Match Polls</button>
         <button class="tab" data-tab="clubs">Fan Clubs</button>
         <button class="tab" data-tab="leaderboard">Leaderboard</button>
         <button class="tab" data-tab="saved">Saved <span id="savedCount" style="color:var(--gold);margin-left:2px;"></span></button>
@@ -971,7 +971,7 @@ ZINGSQUAD_HTML = """<!doctype html>
                   <div class="meta">${footerNote}</div>
                 </article>`;
             }).join("")}</div>`
-          : `<div class="card empty">No active match calls for this sport right now.</div>`;
+          : `<div class="card empty">No active match polls for this sport right now.</div>`;
       } else if (state.tab === "leaderboard") {
         root.innerHTML = `
           <div class="card">
