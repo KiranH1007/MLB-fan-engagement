@@ -334,7 +334,7 @@ class TestArenaClubApi(unittest.TestCase):
         asyncio.run(run())
 
     def test_media_validation_comments_polls_leaderboard_and_sport_autofill(self) -> None:
-        app = create_app(Settings(allow_sample_data=True))
+        app = create_app(Settings(allow_sample_data=True, polls_db_path=Path(":memory:")))
 
         async def run() -> None:
             async with app.router.lifespan_context(app):
@@ -439,7 +439,57 @@ class TestArenaClubApi(unittest.TestCase):
                 self.assertEqual(wallet["next_reward_name"], "Digital Club Crest")
                 self.assertEqual(len(wallet["tiers"]), 3)
 
+                # Fixture metadata, closed-poll 409 lock, and 24h TTL purge preserving Arena Coins
+                st, all_polls, _ = await _asgi_request(app, "GET", "/v1/polls")
+                self.assertEqual(st, 200)
+                ended_poll = next(p for p in all_polls["polls"] if p["poll_id"] == "poll_football_motm")
+                self.assertEqual(ended_poll["match_status"], "ended")
+                self.assertFalse(ended_poll["is_open"])
+                self.assertTrue(ended_poll["raw_votes_purged"])
+                self.assertTrue(ended_poll["team_a"] and ended_poll["team_b"] and ended_poll["venue"])
+
+                st, _, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    "/v1/polls/poll_football_motm/vote",
+                    body=json.dumps({"user_id": "fan_football", "option_index": 0}).encode("utf-8"),
+                )
+                self.assertEqual(st, 409)
+
+                # Durable vote ledger preserved fan_football's vote coin even after startup purge
+                st, fb_wallet, _ = await _asgi_request(app, "GET", "/v1/profile/fan_football")
+                self.assertEqual(st, 200)
+                self.assertEqual(fb_wallet["poll_coins"], 10)
+
         asyncio.run(run())
+
+    def test_sqlite_poll_store_toss_lock_and_ttl_purge(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from recommendation_api.poll_store import SqlitePollStore
+
+        store = SqlitePollStore(":memory:")
+        try:
+            polls = store.list_polls()
+            pre_match = next(p for p in polls if p.poll_id == "poll_cricket_powerplay")
+            starts_dt = datetime.fromisoformat(pre_match.match_starts_at.replace("Z", "+00:00"))
+            # Voting right after toss/start is rejected
+            with self.assertRaises(PermissionError):
+                store.vote_poll(pre_match.poll_id, "late_fan", 0, now=starts_dt + timedelta(seconds=1))
+            # Voting before toss succeeds and persists summary + durable credit
+            snap, dup = store.vote_poll(pre_match.poll_id, "early_fan", 1, now=starts_dt - timedelta(minutes=5))
+            self.assertFalse(dup)
+            self.assertEqual(snap.user_vote, 1)
+            # 24h after match end, raw vote rows are purged while totals & ledger survive
+            ends_dt = datetime.fromisoformat(pre_match.match_ends_at.replace("Z", "+00:00"))
+            purged, deleted = store.purge_expired_votes(now=ends_dt + timedelta(hours=25))
+            self.assertGreaterEqual(purged, 1)
+            self.assertGreaterEqual(deleted, 1)
+            self.assertEqual(store.user_vote_counts()["early_fan"], 1)
+            after = next(p for p in store.list_polls() if p.poll_id == pre_match.poll_id)
+            self.assertTrue(after.raw_votes_purged)
+            self.assertEqual(after.total_votes, snap.total_votes)
+        finally:
+            store.close()
 
 
 if __name__ == "__main__":

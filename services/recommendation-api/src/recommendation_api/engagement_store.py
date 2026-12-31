@@ -291,6 +291,7 @@ class EngagementStore:
         self,
         user_id: str,
         author_posts: list[tuple[str, int]],
+        durable_vote_counts: dict[str, int] | None = None,
     ) -> ProfileWallet:
         """Computes anti-gaming Arena Coins wallet breakdown for ``user_id``.
 
@@ -309,7 +310,8 @@ class EngagementStore:
                 view_coins += compute_view_coins(uviews)
                 like_coins += min(COINS_PER_LIKE_POST_CAP, max(0, likes) * COINS_PER_LIKE_RECEIVED)
 
-            votes_count = self._user_vote_counts.get(user_id, 0)
+            vote_map = durable_vote_counts if durable_vote_counts is not None else self._user_vote_counts
+            votes_count = vote_map.get(user_id, 0)
             comments_count = self._user_comment_counts.get(user_id, 0)
             post_coins = posts_count * COINS_PER_POST
             poll_coins = votes_count * COINS_PER_POLL_VOTE
@@ -340,6 +342,7 @@ class EngagementStore:
         post_stats_by_author: dict[str, tuple[int, int]],
         sport: SportType | None = None,
         limit: int = 10,
+        durable_vote_counts: dict[str, int] | None = None,
     ) -> list[LeaderboardEntry]:
         """Builds a deterministic fan leaderboard ranked by live Arena Coins.
 
@@ -350,8 +353,9 @@ class EngagementStore:
             limit: Maximum number of rows returned.
         """
         with self._lock:
+            vote_map = durable_vote_counts if durable_vote_counts is not None else self._user_vote_counts
             users: set[str] = set(post_stats_by_author.keys())
-            users.update(self._user_vote_counts.keys())
+            users.update(vote_map.keys())
             users.update(self._user_comment_counts.keys())
             users.update(DEFAULT_USER_SPORTS.keys())
 
@@ -361,7 +365,7 @@ class EngagementStore:
                 if sport is not None and pref is not None and pref != sport:
                     continue
                 posts_count, likes_total = post_stats_by_author.get(uid, (0, 0))
-                votes_count = self._user_vote_counts.get(uid, 0)
+                votes_count = vote_map.get(uid, 0)
                 comments_count = self._user_comment_counts.get(uid, 0)
                 if sport is not None and posts_count == 0 and pref != sport:
                     continue

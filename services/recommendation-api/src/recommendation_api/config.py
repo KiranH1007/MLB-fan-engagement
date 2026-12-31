@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     app_name: str = "ArenaClub Fan Engagement API"
     environment: str = "prod"
     index_path: Path | None = None
+    polls_db_path: Path = Path("artifacts/arenaclub.db")
     allow_sample_data: bool = True
     default_limit: int = Field(default=10, ge=1, le=50)
     max_limit: int = Field(default=50, ge=1, le=100)

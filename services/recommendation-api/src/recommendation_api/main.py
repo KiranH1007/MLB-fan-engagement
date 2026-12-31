@@ -15,11 +15,10 @@ from fastapi.responses import HTMLResponse
 from .club_store import ClubStore, PostSnapshot, build_default_club_store
 from .engagement_store import (
     REWARD_TIERS,
-    XP_PER_POLL_VOTE,
     EngagementStore,
-    PollSnapshot,
     build_default_engagement_store,
 )
+from .poll_store import COINS_PER_POLL_VOTE, MatchPollSnapshot, SqlitePollStore
 from .web_ui import ARENACLUB_HTML
 from .config import Settings
 from .models import (
@@ -37,6 +36,7 @@ from .models import (
     LeaderboardEntryResponse,
     LeaderboardResponse,
     LikeResponse,
+    PollCleanupResponse,
     PollListResponse,
     PollResponse,
     PollVoteRequest,
@@ -88,7 +88,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             max_follows_per_user=cfg.max_follows_per_user,
         )
         app.state.engagement_store = build_default_engagement_store()
-        yield
+        poll_store = SqlitePollStore(cfg.polls_db_path)
+        purged, deleted = poll_store.purge_expired_votes()
+        if purged or deleted:
+            logger.info("Startup TTL cleanup purged %d expired polls (%d raw vote rows).", purged, deleted)
+        app.state.poll_store = poll_store
+        try:
+            yield
+        finally:
+            poll_store.close()
 
     app = FastAPI(
         title=cfg.app_name,
@@ -145,16 +153,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail="Engagement store not ready.")
         return store
 
-    def _serialize_poll(poll: PollSnapshot) -> PollResponse:
+    def _get_poll_store(request: Request) -> SqlitePollStore:
+        store: SqlitePollStore | None = getattr(request.app.state, "poll_store", None)
+        if store is None:
+            raise HTTPException(status_code=503, detail="Poll store not ready.")
+        return store
+
+    def _serialize_poll(poll: MatchPollSnapshot) -> PollResponse:
         return PollResponse(
             poll_id=poll.poll_id,
+            match_id=poll.match_id,
             club_id=poll.club_id,
             sport=poll.sport,
+            team_a=poll.team_a,
+            team_b=poll.team_b,
+            venue=poll.venue,
+            match_starts_at=poll.match_starts_at,
+            match_ends_at=poll.match_ends_at,
+            match_status=poll.match_status,
+            poll_kind=poll.poll_kind,
             question=poll.question,
             options=list(poll.options),
             counts=list(poll.counts),
             total_votes=poll.total_votes,
+            closes_at=poll.closes_at,
             closes_label=poll.closes_label,
+            is_open=poll.is_open,
+            raw_votes_purged=poll.raw_votes_purged,
             user_vote=poll.user_vote,
         )
 
@@ -469,27 +494,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sport: SportType | None = Query(default=None),
         user_id: str | None = Query(default=None, min_length=1, max_length=128),
     ) -> PollListResponse:
-        """Lists active match-day polls/predictions."""
+        """Lists match-day polls enriched with fixture teams, venue, dates, and lock status."""
         eng = _get_engagement_store(request)
         effective_sport = sport if sport is not None else (eng.preferred_sport(user_id) if user_id else None)
-        polls = [_serialize_poll(p) for p in eng.list_polls(sport=effective_sport, user_id=user_id)]
+        polls = [_serialize_poll(p) for p in _get_poll_store(request).list_polls(sport=effective_sport, user_id=user_id)]
         return PollListResponse(polls=polls, total=len(polls))
+
+    @app.post("/v1/polls/cleanup", response_model=PollCleanupResponse, tags=["engagement"])
+    def cleanup_expired_polls(request: Request) -> PollCleanupResponse:
+        """Purges raw per-voter rows 24h after match end while keeping summaries and Arena Coins."""
+        polls_purged, vote_rows_deleted = _get_poll_store(request).purge_expired_votes()
+        return PollCleanupResponse(polls_purged=polls_purged, vote_rows_deleted=vote_rows_deleted)
 
     @app.post("/v1/polls/{poll_id}/vote", response_model=PollVoteResponse, tags=["engagement"])
     def vote_poll(request: Request, poll_id: str, payload: PollVoteRequest) -> PollVoteResponse:
-        """Records a single idempotent vote per fan and awards +10 Club XP."""
+        """Records a single idempotent vote while open (409 after toss/full-time)."""
         try:
-            snap, already_voted = _get_engagement_store(request).vote_poll(
+            snap, already_voted = _get_poll_store(request).vote_poll(
                 poll_id, payload.user_id, payload.option_index
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"Poll not found: {poll_id}") from exc
         except IndexError as exc:
             raise HTTPException(status_code=400, detail="Invalid poll option index.") from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         return PollVoteResponse(
             poll=_serialize_poll(snap),
             already_voted=already_voted,
-            xp_awarded=0 if already_voted else XP_PER_POLL_VOTE,
+            xp_awarded=0 if already_voted else COINS_PER_POLL_VOTE,
         )
 
     @app.get("/v1/leaderboard", response_model=LeaderboardResponse, tags=["engagement"])
@@ -498,9 +531,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sport: SportType | None = Query(default=None),
         limit: int = Query(default=10, ge=1, le=50),
     ) -> LeaderboardResponse:
-        """Returns Top Fans ranked by live Club XP and streak."""
+        """Returns Top Fans ranked by live Arena Coins and streak."""
         post_stats = _get_club_store(request).post_stats_by_author(sport=sport)
-        rows = _get_engagement_store(request).build_leaderboard(post_stats, sport=sport, limit=limit)
+        vote_counts = _get_poll_store(request).user_vote_counts()
+        rows = _get_engagement_store(request).build_leaderboard(
+            post_stats, sport=sport, limit=limit, durable_vote_counts=vote_counts
+        )
         entries = [
             LeaderboardEntryResponse(
                 rank=r.rank,
@@ -535,7 +571,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not resolved_user:
             raise HTTPException(status_code=400, detail="user_id must not be blank.")
         author_posts = _get_club_store(request).posts_by_author(resolved_user)
-        wallet = _get_engagement_store(request).compute_profile_wallet(resolved_user, author_posts)
+        vote_counts = _get_poll_store(request).user_vote_counts()
+        wallet = _get_engagement_store(request).compute_profile_wallet(
+            resolved_user, author_posts, durable_vote_counts=vote_counts
+        )
         tiers = [
             RewardTierStatus(
                 coins_required=target,

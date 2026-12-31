@@ -260,17 +260,35 @@ class PollVoteRequest(BaseModel):
 
 
 class PollResponse(BaseModel):
-    """Serialized match-day poll with counts and caller selection."""
+    """Serialized match-day poll with fixture context and open/closed status."""
 
     poll_id: str
+    match_id: str
     club_id: str
     sport: SportType
+    team_a: str
+    team_b: str
+    venue: str
+    match_starts_at: str
+    match_ends_at: str
+    match_status: Literal["upcoming", "live", "ended"]
+    poll_kind: Literal["pre_match", "live"]
     question: str
     options: list[str]
     counts: list[int]
     total_votes: int
+    closes_at: str
     closes_label: str
+    is_open: bool
+    raw_votes_purged: bool
     user_vote: int | None = None
+
+
+class PollCleanupResponse(BaseModel):
+    """Result summary returned by the expired-vote TTL cleanup job."""
+
+    polls_purged: int
+    vote_rows_deleted: int
 
 
 class PollListResponse(BaseModel):

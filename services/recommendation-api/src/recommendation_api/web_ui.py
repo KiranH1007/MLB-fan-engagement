@@ -664,26 +664,47 @@ ARENACLUB_HTML = """<!doctype html>
         root.innerHTML = state.polls.length
           ? `<div class="grid">${state.polls.map((poll) => {
               const sportClass = poll.sport === "cricket" ? "pill-cricket" : "pill-football";
+              const statusClass = poll.match_status === "live"
+                ? "pill-football"
+                : (poll.is_open ? "pill-cricket" : "pill-reason");
+              const statusText = poll.match_status === "live"
+                ? "LIVE"
+                : (poll.is_open ? "UPCOMING" : "ENDED");
+              const startLabel = new Date(poll.match_starts_at).toLocaleString([], {
+                month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+              });
+              const reveal = poll.user_vote !== null || !poll.is_open;
               const opts = poll.options.map((opt, idx) => {
                 const count = poll.counts[idx] || 0;
                 const pct = poll.total_votes > 0 ? Math.round((count / poll.total_votes) * 100) : 0;
                 const selected = poll.user_vote === idx ? "selected" : "";
+                const disabledAttr = poll.is_open ? "" : "disabled";
                 return `
-                  <button class="poll-option ${selected}" data-poll="${esc(poll.poll_id)}" data-opt="${idx}">
-                    <div class="poll-bar" style="width:${poll.user_vote !== null ? pct : 0}%;"></div>
+                  <button class="poll-option ${selected}" data-poll="${esc(poll.poll_id)}" data-opt="${idx}" ${disabledAttr} style="${poll.is_open ? "" : "cursor:default;opacity:0.86;"}">
+                    <div class="poll-bar" style="width:${reveal ? pct : 0}%;"></div>
                     <span>${poll.user_vote === idx ? "✓ " : ""}${esc(opt)}</span>
-                    <span class="meta">${poll.user_vote !== null ? `${pct}% (${count})` : "Vote"}</span>
+                    <span class="meta">${reveal ? `${pct}% (${count})` : "Vote"}</span>
                   </button>`;
               }).join("");
+              const footerNote = poll.raw_votes_purged
+                ? `${esc(poll.total_votes)} votes · Final summary kept (voter rows purged)`
+                : `${esc(poll.total_votes)} votes · ${esc(poll.closes_label)}`;
               return `
                 <article class="card">
                   <div class="card-top">
-                    <span class="pill ${sportClass}">${esc(poll.sport)} · ${esc(clubName(poll.club_id))}</span>
-                    <span class="pill pill-gold">${esc(poll.closes_label)}</span>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                      <span class="pill ${sportClass}">${esc(poll.sport)}</span>
+                      <span class="pill ${statusClass}">${statusText}</span>
+                    </div>
+                    <span class="meta">${esc(startLabel)}</span>
+                  </div>
+                  <div style="background:rgba(6,18,36,0.55);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
+                    <div style="font-weight:800;font-size:0.96rem;">${esc(poll.team_a)} <span style="color:var(--muted);font-weight:500;">vs</span> ${esc(poll.team_b)}</div>
+                    <div class="meta">${esc(poll.venue)}</div>
                   </div>
                   <h3 class="headline">${esc(poll.question)}</h3>
                   <div class="grid" style="gap:8px;">${opts}</div>
-                  <div class="meta">${esc(poll.total_votes)} votes</div>
+                  <div class="meta">${footerNote}</div>
                 </article>`;
             }).join("")}</div>`
           : `<div class="card empty">No active polls for this sport right now.</div>`;
