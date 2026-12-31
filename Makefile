@@ -10,7 +10,7 @@ lint: ## Lint recommendation API with Ruff
 	ruff check services/recommendation-api/src services/recommendation-api/tests
 
 run: ## Start recommendation API locally
-	PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
+	python -m uvicorn recommendation_api.main:app --app-dir services/recommendation-api/src --reload --port 8080
 
 docker-build: ## Build production container image
 	docker build -t mlb-fan-connect-recommendation-api:1.0.0 services/recommendation-api

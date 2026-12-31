@@ -86,7 +86,7 @@ PYTHONPATH=services/recommendation-api/src python -m recommendation_api.data_pip
 
 # 3. Start the ArenaClub API locally
 pip install -r services/recommendation-api/requirements.txt
-PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
+python -m uvicorn recommendation_api.main:app --app-dir services/recommendation-api/src --reload --port 8080
 
 # Or run via Docker Compose
 docker compose up --build
