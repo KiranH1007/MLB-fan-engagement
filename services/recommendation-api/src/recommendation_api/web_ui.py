@@ -891,7 +891,7 @@ ZINGSQUAD_HTML = """<!doctype html>
                 <option value="creator">Creator Room</option>
               </select>
               <input id="squadSportInput" type="hidden" value="${esc(defaultSport)}" />
-              <input id="squadYoutubeInput" type="url" placeholder="YouTube URL optional" style="flex:1;min-width:160px;background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:8px 12px;font-size:0.85rem;" />
+              <input id="squadYoutubeInput" type="url" placeholder="YouTube live stream URL (optional)" style="display:none;flex:1;min-width:160px;background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:8px 12px;font-size:0.85rem;" />
               <button class="btn btn-primary" type="submit">Create Room</button>
             </form>
           </div>`;
@@ -1365,7 +1365,7 @@ ZINGSQUAD_HTML = """<!doctype html>
               sport: $("squadSportInput").value || "cricket",
               owner_id: state.userId,
               host_type: $("squadHostType").value,
-              youtube_url: $("squadYoutubeInput").value.trim() || null,
+              youtube_url: $("squadHostType").value === "creator" ? ($("squadYoutubeInput").value.trim() || null) : null,
             }),
           });
           showToast(`Created room · Code ${created.invite_code}`);
@@ -1373,6 +1373,16 @@ ZINGSQUAD_HTML = """<!doctype html>
         } catch (err) {
           showToast("Could not create room: " + err.message);
         }
+      }
+    });
+
+    document.addEventListener("change", (event) => {
+      if (event.target && event.target.id === "squadHostType") {
+        const ytInput = $("squadYoutubeInput");
+        if (!ytInput) return;
+        const isCreator = event.target.value === "creator";
+        ytInput.style.display = isCreator ? "" : "none";
+        if (!isCreator) ytInput.value = "";
       }
     });
 
