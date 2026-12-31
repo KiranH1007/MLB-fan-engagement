@@ -8,7 +8,9 @@ match ends while compact poll summaries and earned Zing Coins remain intact.
 from __future__ import annotations
 
 import json
+import secrets
 import sqlite3
+import string
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -17,7 +19,10 @@ from typing import Literal
 
 SportType = Literal["cricket", "football"]
 MatchStatus = Literal["upcoming", "live", "ended"]
-PollKind = Literal["pre_match", "live"]
+PollKind = Literal["pre_match", "break", "post_match"]
+SquadHostType = Literal["friends", "creator"]
+
+_INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 RAW_VOTE_RETENTION = timedelta(hours=24)
 COINS_PER_POLL_VOTE = 10
@@ -61,6 +66,38 @@ class MatchPollSnapshot:
     is_open: bool
     raw_votes_purged: bool
     user_vote: int | None
+
+
+@dataclass(frozen=True)
+class SquadRoomSnapshot:
+    """Private or creator-hosted ZingSquad room with invite code."""
+
+    room_id: str
+    name: str
+    sport: SportType
+    owner_id: str
+    host_type: SquadHostType
+    invite_code: str
+    youtube_url: str | None
+    member_count: int
+    joined: bool
+    created_at: str
+
+
+@dataclass(frozen=True)
+class SquadReceiptSnapshot:
+    """Shareable end-of-match bragging-rights receipt card for a squad room."""
+
+    room_id: str
+    room_name: str
+    invite_code: str
+    sport: SportType
+    match_label: str
+    total_members: int
+    top_caller: str
+    accuracy_pct: int
+    headline: str
+    share_text: str
 
 
 class SqlitePollStore:
@@ -125,6 +162,22 @@ class SqlitePollStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_polls_sport ON polls(sport);
                 CREATE INDEX IF NOT EXISTS idx_poll_votes_poll ON poll_votes(poll_id);
+                CREATE TABLE IF NOT EXISTS squad_rooms (
+                    room_id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    sport TEXT NOT NULL,
+                    owner_id TEXT NOT NULL,
+                    host_type TEXT NOT NULL,
+                    invite_code TEXT NOT NULL UNIQUE,
+                    youtube_url TEXT,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS squad_members (
+                    room_id TEXT NOT NULL REFERENCES squad_rooms(room_id) ON DELETE CASCADE,
+                    user_id TEXT NOT NULL,
+                    joined_at TEXT NOT NULL,
+                    PRIMARY KEY (room_id, user_id)
+                );
                 """
             )
 
@@ -182,19 +235,19 @@ class SqlitePollStore:
                 json.dumps(["Mumbai Blitz (55+)", "Chennai Swing (2+ wkts)", "Balanced (40-54)"]),
                 json.dumps([38, 29, 14]),
                 matches[0][5],  # closes at toss/start
-                "Closes at Toss",
+                "Pre-Match Call · Locks at Toss",
             ),
             (
                 "poll_cricket_finisher",
                 "match_c_02",
                 "cricket_bengaluru_blazers",
                 "cricket",
-                "live",
-                "Can Bengaluru chase 185+ under lights?",
+                "break",
+                "Innings break call: can Bengaluru chase 185+ under lights?",
                 json.dumps(["Yes — comfortably", "Last-over thriller", "Mumbai defends it"]),
                 json.dumps([22, 41, 19]),
-                matches[1][6],  # closes at full-time
-                "Live · Closes at Full-Time",
+                matches[1][6],  # closes at end of break/match window
+                "Innings Break Call · 15–20 min window",
             ),
             (
                 "poll_football_derby",
@@ -206,19 +259,19 @@ class SqlitePollStore:
                 json.dumps(["London Reds (<20')", "Milan Blues counter", "Set-piece header"]),
                 json.dumps([34, 27, 16]),
                 matches[2][5],  # closes at kickoff
-                "Closes at Kickoff",
+                "Pre-Match Call · Locks at Kickoff",
             ),
             (
                 "poll_football_motm",
                 "match_f_02",
                 "football_madrid_whites",
                 "football",
-                "live",
-                "Biggest difference-maker in Madrid's win?",
+                "post_match",
+                "Post-match verdict: biggest difference-maker in Madrid's win?",
                 json.dumps(["Winger 1v1 pace", "Midfield through-balls", "Keeper big saves"]),
                 json.dumps([29, 31, 11]),
                 matches[3][6],  # already ended >24h ago
-                "Ended · Voting Closed",
+                "Post-Match Verdict · Closed",
             ),
         )
         with self._conn:
@@ -242,6 +295,36 @@ class SqlitePollStore:
                 [
                     ("fan_football", 1, COINS_PER_POLL_VOTE, old_ts),
                     ("fan_f001", 1, COINS_PER_POLL_VOTE, old_ts),
+                ],
+            )
+            seed_ts = _to_iso(now - timedelta(hours=2))
+            self._conn.executemany(
+                "INSERT INTO squad_rooms VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    ("squad_c_01", "Hostel Cricket Crew", "cricket", "fan_cricket", "friends", "CRK101", None, seed_ts),
+                    (
+                        "squad_c_02",
+                        "Boundary Breakdown Live",
+                        "cricket",
+                        "creator_kiran",
+                        "creator",
+                        "BBL202",
+                        "https://www.youtube.com/",
+                        seed_ts,
+                    ),
+                    ("squad_f_01", "Sunday Derby Squad", "football", "fan_football", "friends", "FTB303", None, seed_ts),
+                ],
+            )
+            self._conn.executemany(
+                "INSERT INTO squad_members VALUES (?, ?, ?)",
+                [
+                    ("squad_c_01", "fan_cricket", seed_ts),
+                    ("squad_c_01", "fan_c001", seed_ts),
+                    ("squad_c_01", "fan_c002", seed_ts),
+                    ("squad_c_02", "creator_kiran", seed_ts),
+                    ("squad_c_02", "fan_cricket", seed_ts),
+                    ("squad_f_01", "fan_football", seed_ts),
+                    ("squad_f_01", "fan_f001", seed_ts),
                 ],
             )
 
@@ -433,3 +516,180 @@ class SqlitePollStore:
                         )
                         polls_purged += 1
         return polls_purged, vote_rows_deleted
+
+    def _generate_invite_code(self) -> str:
+        for _ in range(20):
+            code = "".join(secrets.choice(_INVITE_ALPHABET) for _ in range(6))
+            exists = self._conn.execute(
+                "SELECT 1 FROM squad_rooms WHERE invite_code = ?", (code,)
+            ).fetchone()
+            if exists is None:
+                return code
+        raise RuntimeError("Could not allocate unique squad invite code.")
+
+    def create_squad(
+        self,
+        *,
+        name: str,
+        sport: SportType,
+        owner_id: str,
+        host_type: SquadHostType = "friends",
+        youtube_url: str | None = None,
+    ) -> SquadRoomSnapshot:
+        """Creates a private or creator-hosted Squad Room with a 6-char invite code."""
+        now_iso = _to_iso(_utc_now())
+        with self._lock:
+            code = self._generate_invite_code()
+            room_id = f"squad_{code.lower()}"
+            with self._conn:
+                self._conn.execute(
+                    "INSERT INTO squad_rooms VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (room_id, name, sport, owner_id, host_type, code, youtube_url, now_iso),
+                )
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO squad_members VALUES (?, ?, ?)",
+                    (room_id, owner_id, now_iso),
+                )
+            return SquadRoomSnapshot(
+                room_id=room_id,
+                name=name,
+                sport=sport,
+                owner_id=owner_id,
+                host_type=host_type,
+                invite_code=code,
+                youtube_url=youtube_url,
+                member_count=1,
+                joined=True,
+                created_at=now_iso,
+            )
+
+    def list_squads(
+        self,
+        sport: SportType | None = None,
+        user_id: str | None = None,
+    ) -> list[SquadRoomSnapshot]:
+        """Lists Squad Rooms with member counts and caller membership flag."""
+        uid = user_id.strip() if user_id else None
+        with self._lock:
+            sql = """
+                SELECT r.*,
+                       (SELECT COUNT(*) FROM squad_members sm WHERE sm.room_id = r.room_id) AS member_count
+                FROM squad_rooms r
+            """
+            params: list[str] = []
+            if sport is not None:
+                sql += " WHERE r.sport = ?"
+                params.append(sport)
+            sql += " ORDER BY member_count DESC, r.created_at DESC"
+            rows = self._conn.execute(sql, params).fetchall()
+            joined_set: set[str] = set()
+            if uid:
+                jrows = self._conn.execute(
+                    "SELECT room_id FROM squad_members WHERE user_id = ?", (uid,)
+                ).fetchall()
+                joined_set = {jr["room_id"] for jr in jrows}
+            return [
+                SquadRoomSnapshot(
+                    room_id=r["room_id"],
+                    name=r["name"],
+                    sport=r["sport"],
+                    owner_id=r["owner_id"],
+                    host_type=r["host_type"],
+                    invite_code=r["invite_code"],
+                    youtube_url=r["youtube_url"],
+                    member_count=int(r["member_count"]),
+                    joined=r["room_id"] in joined_set,
+                    created_at=r["created_at"],
+                )
+                for r in rows
+            ]
+
+    def join_squad(self, invite_code: str, user_id: str) -> SquadRoomSnapshot:
+        """Joins an existing Squad Room using its invite code (idempotent).
+
+        Raises:
+            KeyError: If no room matches ``invite_code``.
+        """
+        code = invite_code.strip().upper()
+        uid = user_id.strip()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM squad_rooms WHERE invite_code = ?", (code,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(code)
+            with self._conn:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO squad_members VALUES (?, ?, ?)",
+                    (row["room_id"], uid, _to_iso(_utc_now())),
+                )
+            count = self._conn.execute(
+                "SELECT COUNT(*) FROM squad_members WHERE room_id = ?", (row["room_id"],)
+            ).fetchone()[0]
+            return SquadRoomSnapshot(
+                room_id=row["room_id"],
+                name=row["name"],
+                sport=row["sport"],
+                owner_id=row["owner_id"],
+                host_type=row["host_type"],
+                invite_code=row["invite_code"],
+                youtube_url=row["youtube_url"],
+                member_count=int(count),
+                joined=True,
+                created_at=row["created_at"],
+            )
+
+    def get_squad_receipt(self, room_id: str) -> SquadReceiptSnapshot:
+        """Generates a deterministic shareable bragging-rights receipt for a room.
+
+        Raises:
+            KeyError: If ``room_id`` does not exist.
+        """
+        with self._lock:
+            room = self._conn.execute(
+                "SELECT * FROM squad_rooms WHERE room_id = ?", (room_id,)
+            ).fetchone()
+            if room is None:
+                raise KeyError(room_id)
+            members = self._conn.execute(
+                "SELECT user_id FROM squad_members WHERE room_id = ?", (room_id,)
+            ).fetchall()
+            member_ids = [m["user_id"] for m in members]
+            total_members = len(member_ids)
+            top_caller = room["owner_id"]
+            top_votes = -1
+            for mid in member_ids:
+                vrow = self._conn.execute(
+                    "SELECT votes_count FROM user_vote_ledger WHERE user_id = ?", (mid,)
+                ).fetchone()
+                vc = int(vrow["votes_count"]) if vrow else 0
+                if vc > top_votes or (vc == top_votes and mid < top_caller):
+                    top_votes = vc
+                    top_caller = mid
+
+            match_row = self._conn.execute(
+                "SELECT team_a, team_b FROM matches WHERE sport = ? ORDER BY ends_at DESC LIMIT 1",
+                (room["sport"],),
+            ).fetchone()
+            match_label = (
+                f"{match_row['team_a']} vs {match_row['team_b']}" if match_row else room["sport"].title()
+            )
+            accuracy = min(92, 60 + max(0, top_votes) * 8)
+            headline = f"@{top_caller} leads {room['name']} on season calls"
+            share_text = (
+                f"ZingSquad Receipt · {room['name']} ({match_label}) — "
+                f"@{top_caller} on top ({accuracy}% call accuracy). "
+                f"Join with code {room['invite_code']} (free-to-play, zero betting)."
+            )
+            return SquadReceiptSnapshot(
+                room_id=room["room_id"],
+                room_name=room["name"],
+                invite_code=room["invite_code"],
+                sport=room["sport"],
+                match_label=match_label,
+                total_members=total_members,
+                top_caller=top_caller,
+                accuracy_pct=accuracy,
+                headline=headline,
+                share_text=share_text,
+            )

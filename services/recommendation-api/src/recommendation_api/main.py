@@ -19,7 +19,7 @@ from .engagement_store import (
     EngagementStore,
     build_default_engagement_store,
 )
-from .poll_store import COINS_PER_POLL_VOTE, MatchPollSnapshot, SqlitePollStore
+from .poll_store import COINS_PER_POLL_VOTE, MatchPollSnapshot, SquadRoomSnapshot, SqlitePollStore
 from .web_ui import ZINGSQUAD_HTML
 from .config import Settings
 from .models import (
@@ -49,6 +49,11 @@ from .models import (
     RecommendationResponse,
     RewardTierStatus,
     SportType,
+    SquadCreateRequest,
+    SquadJoinRequest,
+    SquadListResponse,
+    SquadReceiptResponse,
+    SquadRoomResponse,
     StoryCreateRequest,
     StoryListResponse,
     StoryReactionRequest,
@@ -706,6 +711,74 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             hours_left=s.hours_left,
             reactions=s.reactions,
             user_reactions=list(s.user_reactions),
+        )
+
+    def _serialize_squad(room: SquadRoomSnapshot) -> SquadRoomResponse:
+        return SquadRoomResponse(
+            room_id=room.room_id,
+            name=room.name,
+            sport=room.sport,
+            owner_id=room.owner_id,
+            host_type=room.host_type,
+            invite_code=room.invite_code,
+            invite_path=f"/?squad={room.invite_code}",
+            youtube_url=room.youtube_url,
+            member_count=room.member_count,
+            joined=room.joined,
+            created_at=room.created_at,
+        )
+
+    @app.get("/v1/squads", response_model=SquadListResponse, tags=["squads"])
+    def list_squads(
+        request: Request,
+        sport: SportType | None = Query(default=None),
+        user_id: str | None = Query(default=None, min_length=1, max_length=128),
+    ) -> SquadListResponse:
+        """Lists private and creator-hosted Squad Rooms."""
+        eng = _get_engagement_store(request)
+        effective_sport = sport if sport is not None else (eng.preferred_sport(user_id) if user_id else None)
+        rooms = _get_poll_store(request).list_squads(sport=effective_sport, user_id=user_id)
+        return SquadListResponse(squads=[_serialize_squad(r) for r in rooms], total=len(rooms))
+
+    @app.post("/v1/squads", response_model=SquadRoomResponse, status_code=201, tags=["squads"])
+    def create_squad(request: Request, payload: SquadCreateRequest) -> SquadRoomResponse:
+        """Creates a new 1-link private or creator-hosted Squad Room."""
+        room = _get_poll_store(request).create_squad(
+            name=payload.name,
+            sport=payload.sport,
+            owner_id=payload.owner_id,
+            host_type=payload.host_type,
+            youtube_url=payload.youtube_url,
+        )
+        return _serialize_squad(room)
+
+    @app.post("/v1/squads/join", response_model=SquadRoomResponse, tags=["squads"])
+    def join_squad(request: Request, payload: SquadJoinRequest) -> SquadRoomResponse:
+        """Joins a Squad Room using its 6-character invite code (idempotent)."""
+        try:
+            room = _get_poll_store(request).join_squad(payload.invite_code, payload.user_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Squad invite code not found: {payload.invite_code}") from exc
+        return _serialize_squad(room)
+
+    @app.get("/v1/squads/{room_id}/receipt", response_model=SquadReceiptResponse, tags=["squads"])
+    def get_squad_receipt(request: Request, room_id: str) -> SquadReceiptResponse:
+        """Returns the shareable bragging-rights Receipt card for a Squad Room."""
+        try:
+            r = _get_poll_store(request).get_squad_receipt(room_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Squad room not found: {room_id}") from exc
+        return SquadReceiptResponse(
+            room_id=r.room_id,
+            room_name=r.room_name,
+            invite_code=r.invite_code,
+            sport=r.sport,
+            match_label=r.match_label,
+            total_members=r.total_members,
+            top_caller=r.top_caller,
+            accuracy_pct=r.accuracy_pct,
+            headline=r.headline,
+            share_text=r.share_text,
         )
 
     @app.get("/brand/logo.jpg", include_in_schema=False)

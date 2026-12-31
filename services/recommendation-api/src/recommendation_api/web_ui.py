@@ -526,10 +526,11 @@ ZINGSQUAD_HTML = """<!doctype html>
     <div class="tabs">
       <div class="tab-group">
         <button class="tab active" data-tab="feed">Home Feed</button>
+        <button class="tab" data-tab="squads">Squad Rooms</button>
+        <button class="tab" data-tab="polls">Match Calls</button>
         <button class="tab" data-tab="clubs">Fan Clubs</button>
-        <button class="tab" data-tab="polls">Match Polls</button>
         <button class="tab" data-tab="leaderboard">Leaderboard</button>
-        <button class="tab" data-tab="saved">Saved (<span id="savedCount">0</span>)</button>
+        <button class="tab" data-tab="saved">Saved <span id="savedCount" style="color:var(--gold);margin-left:2px;"></span></button>
       </div>
       <div class="tab-group" id="sportFilters">
         <button class="chip" data-sport="">All Sports</button>
@@ -623,6 +624,10 @@ ZINGSQUAD_HTML = """<!doctype html>
     <div class="modal" id="storyViewerBody" style="max-width:420px;"></div>
   </div>
 
+  <div class="modal-backdrop" id="receiptModal" role="dialog" aria-modal="true">
+    <div class="modal" id="receiptModalBody" style="max-width:440px;"></div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -634,6 +639,7 @@ ZINGSQUAD_HTML = """<!doctype html>
       allClubs: [],
       feedItems: [],
       stories: [],
+      squads: [],
       polls: [],
       leaderboard: [],
       wallet: null,
@@ -699,18 +705,20 @@ ZINGSQUAD_HTML = """<!doctype html>
           syncSportChips();
         }
         const sportQuery = state.sport ? `&sport=${encodeURIComponent(state.sport)}` : "";
-        const [allClubData, filteredClubs, pollData, lbData, walletData, storyData] = await Promise.all([
+        const [allClubData, filteredClubs, pollData, lbData, walletData, storyData, squadData] = await Promise.all([
           api("/v1/clubs"),
           api(state.sport ? `/v1/clubs?sport=${encodeURIComponent(state.sport)}` : "/v1/clubs"),
           api(`/v1/polls?user_id=${encodeURIComponent(state.userId)}${sportQuery}`),
           api(state.sport ? `/v1/leaderboard?sport=${encodeURIComponent(state.sport)}&limit=10` : "/v1/leaderboard?limit=10"),
           api(`/v1/profile/${encodeURIComponent(state.userId)}`),
           api(`/v1/stories?user_id=${encodeURIComponent(state.userId)}${sportQuery}`),
+          api(`/v1/squads?user_id=${encodeURIComponent(state.userId)}${sportQuery}`),
         ]);
         state.allClubs = allClubData.clubs;
         state.clubs = filteredClubs.clubs;
         state.feedItems = feedData.items;
         state.stories = storyData.stories;
+        state.squads = squadData.squads;
         state.followedIds = new Set(feedData.followed_club_ids);
         state.polls = pollData.polls;
         state.leaderboard = lbData.entries;
@@ -809,7 +817,7 @@ ZINGSQUAD_HTML = """<!doctype html>
     }
 
     function render() {
-      $("savedCount").textContent = state.saved.size;
+      $("savedCount").textContent = state.saved.size > 0 ? state.saved.size : "";
       const root = $("content");
 
       if (state.tab === "feed") {
@@ -862,16 +870,70 @@ ZINGSQUAD_HTML = """<!doctype html>
               </article>`;
           })
           .join("")}</div>`;
+      } else if (state.tab === "squads") {
+        const defaultSport = state.sport || "cricket";
+        const controls = `
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+              <div>
+                <h3 class="headline">Private Squad &amp; Creator Rooms</h3>
+                <div class="meta">One invite link for your WhatsApp group or YouTube audience — free-to-play bragging rights, zero betting.</div>
+              </div>
+              <form id="joinSquadForm" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input id="joinCodeInput" placeholder="Invite code e.g. CRK101" maxlength="12" style="background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:0.84rem;text-transform:uppercase;width:180px;" required />
+                <button class="btn btn-follow" type="submit">Join Room</button>
+              </form>
+            </div>
+            <form id="createSquadForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:10px;border-top:1px solid var(--border);">
+              <input id="squadNameInput" placeholder="New room name" minlength="2" maxlength="60" style="flex:1;min-width:160px;background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:8px 12px;font-size:0.85rem;" required />
+              <select id="squadHostType" class="user-select" style="font-size:0.84rem;">
+                <option value="friends">Friends Squad</option>
+                <option value="creator">Creator Room</option>
+              </select>
+              <input id="squadSportInput" type="hidden" value="${esc(defaultSport)}" />
+              <input id="squadYoutubeInput" type="url" placeholder="YouTube URL optional" style="flex:1;min-width:160px;background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:8px 12px;font-size:0.85rem;" />
+              <button class="btn btn-primary" type="submit">Create Room</button>
+            </form>
+          </div>`;
+        const cards = state.squads.map((s) => {
+          const hostPill = s.host_type === "creator"
+            ? `<span class="pill pill-gold">CREATOR</span>`
+            : `<span class="pill pill-reason">SQUAD</span>`;
+          const ytLink = s.youtube_url
+            ? `<a class="btn" href="${esc(s.youtube_url)}" target="_blank" rel="noopener">YouTube ↗</a>`
+            : "";
+          return `
+            <article class="card">
+              <div class="card-top">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <span class="pill ${s.sport === "cricket" ? "pill-cricket" : "pill-football"}">${esc(s.sport)}</span>
+                  ${hostPill}
+                </div>
+                <span class="pill pill-reason" style="font-family:monospace;">${esc(s.invite_code)}</span>
+              </div>
+              <h3 class="headline">${esc(s.name)}</h3>
+              <div class="meta">Host @${esc(s.owner_id)} · ${esc(s.member_count)} members</div>
+              <div class="actions">
+                <div class="actions-left">
+                  <button class="btn btn-follow" data-copy-invite="${esc(s.invite_path)}" data-invite-code="${esc(s.invite_code)}">Copy Invite</button>
+                  <button class="btn" data-open-receipt="${esc(s.room_id)}">Receipt</button>
+                  ${ytLink}
+                </div>
+                ${s.joined ? `<span class="pill pill-cricket">Joined</span>` : `<button class="btn btn-primary" data-quick-join="${esc(s.invite_code)}">Join</button>`}
+              </div>
+            </article>`;
+        }).join("");
+        root.innerHTML = controls + `<div class="grid grid-clubs">${cards || `<div class="card empty">No squad rooms yet. Create the first one!</div>`}</div>`;
       } else if (state.tab === "polls") {
         root.innerHTML = state.polls.length
           ? `<div class="grid">${state.polls.map((poll) => {
               const sportClass = poll.sport === "cricket" ? "pill-cricket" : "pill-football";
-              const statusClass = poll.match_status === "live"
-                ? "pill-football"
-                : (poll.is_open ? "pill-cricket" : "pill-reason");
-              const statusText = poll.match_status === "live"
-                ? "LIVE"
-                : (poll.is_open ? "UPCOMING" : "ENDED");
+              const phaseClass = poll.poll_kind === "break"
+                ? "pill-gold"
+                : (poll.poll_kind === "pre_match" ? "pill-cricket" : "pill-reason");
+              const phaseText = poll.poll_kind === "break"
+                ? (poll.sport === "cricket" ? "INNINGS BREAK" : "HALFTIME")
+                : (poll.poll_kind === "pre_match" ? "PRE-MATCH" : "POST-MATCH");
               const startLabel = new Date(poll.match_starts_at).toLocaleString([], {
                 month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
               });
@@ -885,18 +947,18 @@ ZINGSQUAD_HTML = """<!doctype html>
                   <button class="poll-option ${selected}" data-poll="${esc(poll.poll_id)}" data-opt="${idx}" ${disabledAttr} style="${poll.is_open ? "" : "cursor:default;opacity:0.86;"}">
                     <div class="poll-bar" style="width:${reveal ? pct : 0}%;"></div>
                     <span>${poll.user_vote === idx ? "✓ " : ""}${esc(opt)}</span>
-                    <span class="meta">${reveal ? `${pct}% (${count})` : "Vote"}</span>
+                    <span class="meta">${reveal ? `${pct}% (${count})` : "Call"}</span>
                   </button>`;
               }).join("");
               const footerNote = poll.raw_votes_purged
-                ? `${esc(poll.total_votes)} votes · Final summary kept (voter rows purged)`
-                : `${esc(poll.total_votes)} votes · ${esc(poll.closes_label)}`;
+                ? `${esc(poll.total_votes)} calls · Final verdict saved`
+                : `${esc(poll.total_votes)} calls · ${esc(poll.closes_label)}`;
               return `
                 <article class="card">
                   <div class="card-top">
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                       <span class="pill ${sportClass}">${esc(poll.sport)}</span>
-                      <span class="pill ${statusClass}">${statusText}</span>
+                      <span class="pill ${phaseClass}">${phaseText}</span>
                     </div>
                     <span class="meta">${esc(startLabel)}</span>
                   </div>
@@ -909,7 +971,7 @@ ZINGSQUAD_HTML = """<!doctype html>
                   <div class="meta">${footerNote}</div>
                 </article>`;
             }).join("")}</div>`
-          : `<div class="card empty">No active polls for this sport right now.</div>`;
+          : `<div class="card empty">No active match calls for this sport right now.</div>`;
       } else if (state.tab === "leaderboard") {
         root.innerHTML = `
           <div class="card">
@@ -1207,6 +1269,127 @@ ZINGSQUAD_HTML = """<!doctype html>
     $("storyViewerModal").addEventListener("click", (e) => {
       if (e.target === $("storyViewerModal")) $("storyViewerModal").classList.remove("open");
     });
+    $("receiptModal").addEventListener("click", (e) => {
+      if (e.target === $("receiptModal")) $("receiptModal").classList.remove("open");
+    });
+
+    document.addEventListener("click", async (event) => {
+      const copyBtn = event.target.closest("[data-copy-invite]");
+      if (copyBtn) {
+        const url = `${window.location.origin}${copyBtn.dataset.copyInvite}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast(`Invite copied: ${copyBtn.dataset.inviteCode}`);
+        } catch {
+          showToast(`Share code: ${copyBtn.dataset.inviteCode}`);
+        }
+        return;
+      }
+      const qJoinBtn = event.target.closest("[data-quick-join]");
+      if (qJoinBtn) {
+        try {
+          await api("/v1/squads/join", {
+            method: "POST",
+            body: JSON.stringify({ invite_code: qJoinBtn.dataset.quickJoin, user_id: state.userId }),
+          });
+          showToast("Joined squad room");
+          await loadAll(false);
+        } catch (err) {
+          showToast("Could not join: " + err.message);
+        }
+        return;
+      }
+      const recBtn = event.target.closest("[data-open-receipt]");
+      if (recBtn) {
+        try {
+          const r = await api(`/v1/squads/${encodeURIComponent(recBtn.dataset.openReceipt)}/receipt`);
+          $("receiptModalBody").innerHTML = `
+            <div style="background:linear-gradient(145deg,#141413,#28231a);color:#faf9f6;border:1px solid #c9971f;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-weight:800;letter-spacing:-0.01em;">Zing<span style="color:#c9971f;">Squad</span> Receipt</span>
+                <span class="pill pill-gold">${esc(r.invite_code)}</span>
+              </div>
+              <div style="font-size:1.15rem;font-weight:800;">${esc(r.room_name)}</div>
+              <div style="color:#cfc6b3;font-size:0.86rem;">${esc(r.match_label)} · ${esc(r.total_members)} members</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:rgba(255,255,255,0.06);border-radius:12px;padding:12px;">
+                <div><div style="font-size:0.68rem;color:#cfc6b3;text-transform:uppercase;">Top Caller</div><div style="font-weight:800;color:#e5be54;margin-top:2px;">@${esc(r.top_caller)}</div></div>
+                <div><div style="font-size:0.68rem;color:#cfc6b3;text-transform:uppercase;">Call Accuracy</div><div style="font-weight:800;color:#fff;margin-top:2px;">${esc(r.accuracy_pct)}%</div></div>
+              </div>
+              <div style="font-size:0.8rem;color:#cfc6b3;">Free-to-play bragging rights · Zero betting</div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+              <button class="btn" id="closeReceiptModal">Close</button>
+              <button class="btn btn-primary" id="copyReceiptBtn">Copy Share Text</button>
+            </div>`;
+          $("receiptModal").classList.add("open");
+          $("closeReceiptModal").onclick = () => $("receiptModal").classList.remove("open");
+          $("copyReceiptBtn").onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(r.share_text);
+              showToast("Receipt copied for WhatsApp / Instagram");
+            } catch {
+              showToast("Ready to share");
+            }
+          };
+        } catch (err) {
+          showToast("Receipt failed: " + err.message);
+        }
+      }
+    });
+
+    document.addEventListener("submit", async (event) => {
+      const joinForm = event.target.closest("#joinSquadForm");
+      if (joinForm) {
+        event.preventDefault();
+        const code = $("joinCodeInput").value.trim().toUpperCase();
+        try {
+          await api("/v1/squads/join", {
+            method: "POST",
+            body: JSON.stringify({ invite_code: code, user_id: state.userId }),
+          });
+          showToast(`Joined room ${code}`);
+          await loadAll(false);
+        } catch (err) {
+          showToast("Invalid invite code");
+        }
+        return;
+      }
+      const createForm = event.target.closest("#createSquadForm");
+      if (createForm) {
+        event.preventDefault();
+        try {
+          const created = await api("/v1/squads", {
+            method: "POST",
+            body: JSON.stringify({
+              name: $("squadNameInput").value.trim(),
+              sport: $("squadSportInput").value || "cricket",
+              owner_id: state.userId,
+              host_type: $("squadHostType").value,
+              youtube_url: $("squadYoutubeInput").value.trim() || null,
+            }),
+          });
+          showToast(`Created room · Code ${created.invite_code}`);
+          await loadAll(false);
+        } catch (err) {
+          showToast("Could not create room: " + err.message);
+        }
+      }
+    });
+
+    // Auto-join squad room if opened via ?squad=CODE invite link
+    const urlParams = new URLSearchParams(window.location.search);
+    const inviteParam = urlParams.get("squad");
+    if (inviteParam) {
+      api("/v1/squads/join", {
+        method: "POST",
+        body: JSON.stringify({ invite_code: inviteParam.trim().toUpperCase(), user_id: state.userId }),
+      }).then((joined) => {
+        state.tab = "squads";
+        document.querySelectorAll("[data-tab]").forEach((el) => el.classList.toggle("active", el.dataset.tab === "squads"));
+        showToast(`Joined ${joined.name}`);
+        loadAll(true);
+      }).catch(() => loadAll(true));
+    }
 
     $("storyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1352,7 +1535,9 @@ ZINGSQUAD_HTML = """<!doctype html>
     });
 
     syncSportChips();
-    loadAll(true);
+    if (!urlParams.get("squad")) {
+      loadAll(true);
+    }
   </script>
 </body>
 </html>

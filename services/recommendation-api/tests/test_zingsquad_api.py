@@ -585,6 +585,59 @@ class TestZingSquadApi(unittest.TestCase):
         es.add_story(author_id="u1", club_id="c1", sport="cricket", caption="Expired story", created_at=old)
         self.assertEqual(es.list_active_stories(), [])
 
+    def test_squad_rooms_create_join_and_shareable_receipt(self) -> None:
+        app = create_app(Settings(allow_sample_data=True, polls_db_path=Path(":memory:")))
+
+        async def run() -> None:
+            async with app.router.lifespan_context(app):
+                # Seeded rooms present and match calls use phase kinds (no "live" clutter)
+                st, polls, _ = await _asgi_request(app, "GET", "/v1/polls")
+                self.assertEqual(st, 200)
+                kinds = {p["poll_kind"] for p in polls["polls"]}
+                self.assertTrue(kinds.issubset({"pre_match", "break", "post_match"}))
+
+                # Create a creator-hosted Squad Room with YouTube link
+                st, room, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    "/v1/squads",
+                    body=json.dumps({
+                        "name": "Yorker Watch Party",
+                        "sport": "cricket",
+                        "owner_id": "creator_demo",
+                        "host_type": "creator",
+                        "youtube_url": "https://www.youtube.com/@demo",
+                    }).encode("utf-8"),
+                )
+                self.assertEqual(st, 201)
+                self.assertEqual(len(room["invite_code"]), 6)
+                code = room["invite_code"]
+                room_id = room["room_id"]
+
+                # Join via invite code (idempotent)
+                join_body = json.dumps({"invite_code": code, "user_id": "fan_new"}).encode("utf-8")
+                st, j1, _ = await _asgi_request(app, "POST", "/v1/squads/join", body=join_body)
+                self.assertEqual(st, 200)
+                self.assertEqual(j1["member_count"], 2)
+                st, j2, _ = await _asgi_request(app, "POST", "/v1/squads/join", body=join_body)
+                self.assertEqual(st, 200)
+                self.assertEqual(j2["member_count"], 2)
+
+                # Invalid invite code returns 404
+                st, _, _ = await _asgi_request(
+                    app, "POST", "/v1/squads/join",
+                    body=json.dumps({"invite_code": "ZZZZZZ", "user_id": "fan_new"}).encode("utf-8"),
+                )
+                self.assertEqual(st, 404)
+
+                # Shareable receipt card includes room metadata & free-to-play disclaimer
+                st, receipt, _ = await _asgi_request(app, "GET", f"/v1/squads/{room_id}/receipt")
+                self.assertEqual(st, 200)
+                self.assertEqual(receipt["invite_code"], code)
+                self.assertIn("zero betting", receipt["share_text"].lower())
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

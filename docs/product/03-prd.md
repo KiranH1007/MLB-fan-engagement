@@ -1,131 +1,68 @@
-# ZingSquad v1 — Connect With Cricket & Football Fans, Follow Clubs, and Share Victory Stats
+# ZingSquad v1 — Private Squad Rooms, Match Calls & Shareable Receipts
 
 **Author:** Kiran Hiremath  
 **Date:** 2026-12-31  
-**Status:** Draft — Stage 2/4 (Planning & Solution Review)
+**Status:** Accepted MVP Pivot — Free-to-Play (Zero Real-Money Betting)
 
 ---
 
 ## 1. Hypothesis
 
-We believe giving **Cricket and Football fans** a dedicated mobile-first fan-club app where they can follow athletes and clubs, share structured victory stats and match moments, and see a clean matchday home feed will earn repeat matchday habit — reaching **`>= 30%` D7 retention** and **`>= 15%` weekly post/reaction participation** among active club members within 60 days of beta launch.
+We believe giving Cricket and Football fans **1-link Private Squad Rooms** paired with **phase-locked Match Calls** (pre-match, innings break / halftime, post-match verdict) and **shareable Receipt cards** will outperform generic "live 1-over poll" apps on weekly return rate because fans already debate matches in WhatsApp groups and want verified bragging rights without switching away from live TV.
 
 ---
 
-## 2. Problem
+## 2. Strategic Positioning (Why ZingSquad Wins)
 
-- **Who:** Passionate Cricket and Football fans (ages 18–35, mobile-first) plus volunteer fan-club admins who organize matchday discussions and celebrate team/player milestones.
-- **Pain:** Matchday fandom is fragmented across noisy tools built for other purposes:
-  - *Live-score apps* excel at ball-by-ball or minute-by-minute numbers but lack persistent fan clubs, personal athlete follows, and fan-generated victory-stat sharing.
-  - *General social feeds* bury match moments beneath algorithmic rage-bait, unrelated content, and unverified screenshots.
-  - *Chat servers and forums* turn big wins into fast-scrolling message walls where structured stats and standout moments disappear within minutes.
-- **Evidence status:** `[NEED: 12–15 primary interviews with Cricket and Football fans and club admins — see 02-user-research.md]`.
-- **Cost of inaction:** Fans default to scattered group chats during live matches; clubs lose a lasting record of community wins, rivalries, and top moments between fixtures.
-
----
-
-## 3. Strategic Fit
-
-- **Why Cricket + Football first:** Both sports combine massive mobile-first global audiences, frequent fixture calendars, passionate club/national loyalties, and stat-rich match moments (innings, strike rates, wickets, xG, goals, assists, clean sheets) that translate cleanly into shareable victory cards.
-- **Moat (over time):** Not generic live scores — the moat is **(a)** club-level social graphs linking fans, athletes, and verified match moments, **(b)** structured victory-stat posts that stay searchable and shareable beyond matchday chat noise, and **(c)** multi-sport extensibility built on a license-clean open-data ingestion layer.
-- **Differentiation vs. scoreboards and generic social apps:** Purpose-built club identity and structured victory-stat sharing with fast, deterministic feed blending — zero algorithmic doom-scrolling, zero paywalled stat screenshots, and zero token cost per feed refresh.
-
----
-
-## 4. Non-Goals (v1)
-
-- **NOT** streaming live video highlights, audio commentary, or copyrighted broadcast clips.
-- **NOT** launching sports beyond **Cricket and Football** in v1 (schema stays multi-sport ready; additional sports wait for post-PMF demand).
-- **NOT** shipping real-money betting, fantasy wagering, crypto fan tokens, or ticket marketplaces.
-- **NOT** scraping commercial sports websites, committing copyrighted team logos, or using non-commercial academic datasets.
-- **NOT** deploying GPU/LLM content generators or complex real-time chat infrastructure in v1 — structured posts, likes, follows, polls, and deterministic home feeds come first.
-- **NOT** building native iOS or web apps before validating Android + API retention with an initial beta cohort.
-
----
-
-## 5. Solution (v1 Scope)
-
-### User Flow
-
-```text
-Sign In (Firebase Auth)
-        │
-        ▼  [1] Select launch sports (Cricket / Football) + follow fan clubs & athletes
-GET /v1/clubs?sport=cricket|football   &   POST /v1/clubs/{club_id}/follow
-        │
-        ▼  [2] Share matchday victory stat (headline + up to 10 scalar stats + tags)
-POST /v1/posts   (bounded FIFO store, max 5,000 posts)   &   POST /v1/posts/{post_id}/like
-        │
-        ▼  [3] Refresh personalized home feed (followed clubs + recent stats + popular fallback)
-GET /v1/feed?user_id=<id>&limit=<1..50>   (with X-Request-ID + X-Response-Time-Ms)
-        │
-        ▼
-Android Client (apps/android) renders club moments, victory cards, and reactions
-```
-
-*(Note: Full Mermaid diagrams for fan journey, system ingestion, and post-to-feed sequence live in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md). Backend v1 fan-club routes are developed on `feat/zingsquad-core-api`.)*
-
-### Core Requirements (User Stories)
-
-1. **As a Cricket or Football fan**, I can filter fan clubs by sport, follow my favorite clubs and athletes, and immediately see their latest victory stats in my home feed.
-2. **As a matchday contributor**, I can share a victory-stat post with a headline, sport, club, optional tags, and structured numeric/text stat lines (capped at 10 scalar entries) so my club celebrates cleanly without chat clutter.
-3. **As a returning fan**, I can like standout moments, discover popular posts when I follow few clubs (cold start), and experience fast, predictable feed loads with deterministic ordering.
-4. **As an operator**, I can run the entire ZingSquad backend in a single hardened container (`docker compose up`) with health/readiness probes, bounded memory, and correlation IDs on every request.
-
-### UX & API Behavior Specification (15 Concrete Cases)
-
-| # | Action / Request | Expected UX / API Behavior |
+| Competitor | What They Own | ZingSquad Wedge |
 | --- | --- | --- |
-| 1 | `GET /v1/clubs?sport=cricket` | `200 OK`; returns only Cricket fan clubs with follower counts; unknown sport value rejected with `400`/`422`. |
-| 2 | `GET /v1/clubs/{club_id}/posts?limit=20` | `200 OK`; returns newest-first victory-stat posts for that club; `limit` strictly capped at `<= 50` (`422` if `> 50`). |
-| 3 | `POST /v1/posts` with valid `author_id`, `club_id`, `sport`, `headline`, and 4 scalar `stats` | `200`/`201`; creates post, returns assigned `post_id` and timestamp; post appears immediately in club feed. |
-| 4 | `POST /v1/posts` with 11+ entries or nested objects inside `stats` | Rejected with `400`/`422`; keeps cards scannable and server payloads bounded. |
-| 5 | `POST /v1/posts` when in-memory store already holds 5,000 posts | Oldest post is evicted FIFO before inserting the new post; memory stays strictly bounded. |
-| 6 | `POST /v1/posts/{post_id}/like` for an existing post | `200 OK`; increments `like_count` atomically by 1 and returns updated count. |
-| 7 | `POST /v1/posts/{post_id}/like` for a nonexistent `post_id` | `404 Not Found`; UI shows inline error toast and does not optimistically corrupt count. |
-| 8 | `POST /v1/clubs/{club_id}/follow` for `user_id` | `200 OK`; records follow, increments club follower count (idempotent per user), and updates user's `/v1/feed` immediately. |
-| 9 | `GET /v1/feed?user_id=<followed_fan>&limit=20` | `200 OK`; blends posts from followed clubs/athletes, recent victory stats, and popular fallback in deterministic order. |
-| 10 | `GET /v1/feed?user_id=new_fan&limit=10` (zero follows) | `200 OK`; graceful cold-start fallback returns globally popular moments instead of an empty screen. |
-| 11 | `GET /v1/recommendations?user_id=demo_user&limit=3` | `200 OK`; returns top 3 ranked items with `source: "personalized"` (or `"popular_fallback"` for unknown users). |
-| 12 | `GET /v1/recommendations?user_id=   &limit=3` (blank/whitespace ID) | `400 Bad Request`; explicit error message; missing `user_id` also returns `400`. |
-| 13 | Caller sends `X-Request-ID` of 500 chars (or omits it) | Overlong ID discarded; response echoes valid caller ID (`<= 64` chars) or generates 32-char UUID4 hex plus `X-Response-Time-Ms`. |
-| 14 | Duplicate interaction rows in ETL JSONL input, or malformed JSON index at startup | ETL deduplicates cleanly via sets; malformed index fails fast with `ValueError` so corrupt data is never served. |
-| 15 | `GET /healthz`, `GET /readyz`, and legacy `GET /?userid=demo_user&limit=1` | `/healthz` returns `200 OK`; `/readyz` returns `503` until index is loaded; legacy `/` returns backward-compatible payload. |
+| **Hotstar / JioCinema** | Live video + 1-over polls (zero broadcast delay) | We never race TV latency — we own **Pre-Match**, **Halftime / Innings Break**, and **Post-Match** pauses where fans pick up their phone. |
+| **Cricbuzz / FotMob** | Fast utility scoreboards | Scoreboards are commoditized. We own **squad identity, season-long call accuracy, and debate**. |
+| **Instagram / Reddit** | Generic photos, clips, anonymous threads | No verified prediction history, no private WhatsApp-style squad leaderboard, no creator-hosted match rooms. |
+| **Single-team apps (e.g. RCB)** | One franchise walled garden | Cross-club, cross-sport rival banter in one app — users don't install 12 team apps. |
 
-*(Data license note: Synthetic, trademark-free fixtures power local dev and CI via `scripts/generate_sample_data.py`. Real Cricket/Football event schemas — Cricsheet, OpenFootball, Wikidata — and the restriction on StatsBomb Open Data for commercial use are documented in [`../DATA_SOURCES.md`](../DATA_SOURCES.md).)*
+**Zero real-money betting:** Predictions are **100% free-to-play**. No cash wagers, no odds, no cash payouts. Rewards (**Zing Coins**) fund brand-sponsored merch discounts and club badges — keeping ZingSquad clear of real-money gambling regulation in India and globally.
 
 ---
 
-## 6. Success Metrics
+## 3. Core MVP Loop (v1)
+
+1. **Private Squad & Creator Rooms (`GET/POST /v1/squads`, `POST /v1/squads/join`):** 1-tap 6-character invite code / `?squad=CODE` link for WhatsApp friend groups or **YouTube creators** (creators pin the link on live streams — YouTube delivers video, ZingSquad captures the interactive squad scoreboard!).
+2. **Phase-Locked Match Calls (`GET /v1/polls`, `POST /v1/polls/{id}/vote`):**
+   - **`pre_match`:** Locks at toss / kickoff.
+   - **`break`:** Innings break / halftime (15–20 min phone-pickup window).
+   - **`post_match`:** Final verdict & ratings. Raw `poll_votes` rows auto-purge **24 hours after match end** while compact summaries and **Zing Coins** persist in SQLite.
+3. **Shareable Receipt Cards (`GET /v1/squads/{room_id}/receipt`):** Copy-ready bragging-rights card showing `@top_caller`, accuracy %, and invite code for WhatsApp/Instagram.
+4. **Clean Creator Feed + 24h Stories:** Progressive 3-second composer (caption + optional 📷 photo/clip `≤ 2 min`, 🔗 link, 📊 stat), toggleable likes/reactions, and **Zing Coins** strictly inside **Profile** (anti-gaming `floor(10 × √unique_views)` curve).
+
+---
+
+## 4. Explicit Non-Goals (Cut / Deferred)
+
+- **NO** 1-over live timer polls (broadcasters win that latency race).
+- **NO** full ball-by-ball scorecards (Cricbuzz/FotMob already own it).
+- **NO** heavy raw video transcoding / hosting infrastructure in v1.
+- **NO** generic public Reels feed competing with Instagram.
+- **NO** real-money betting, cash contests, or gambling odds.
+
+---
+
+## 5. Planned AI Integration (Next Dedicated Phase)
+
+1. **CPU-fast feed & room ranking:** Hybrid TF-IDF + recency + squad affinity (zero LLM token cost per feed load).
+2. **Auto-generated Receipt blurbs:** Punchy 1–2 line match recap cards turning crowd splits into shareable copy.
+3. **Trust & safety (cloud phase):** Automated spam/toxicity moderation on comments and squad names once cloud credentials are wired.
+
+---
+
+## 6. Success Metrics & Open Questions
 
 | Metric | Type | Baseline | Target | Timeframe |
 | --- | --- | --- | --- | --- |
-| D7 retention (Cricket + Football beta users) | North Star | `[NEED: beta cohort baseline]` | `>= 30%` | 60 days post-beta |
-| Weekly active contributors (post or like/poll vote) | Primary | `[NEED: beta cohort baseline]` | `>= 15%` of WAU | 60 days post-beta |
-| Clubs followed per activated fan (Session 1) | Leading | `[NEED: onboarding funnel]` | `>= 2` clubs | Day 1 |
-| Cold-start feed non-empty rate | Quality | `[NEED: automated test check]` | `100%` (when catalog non-empty) | v1 launch |
-| Feed API latency (p95) | Guardrail | `[NEED: load test]` | `< 50 ms` | Continuous |
-| Container memory footprint | Guardrail | `256Mi` container limit | `< 180Mi` steady-state | Continuous |
-| Error rate (`5xx`) | Guardrail | `0%` | `< 0.1%` | Continuous |
-| Report / spam incident rate per 1,000 posts | Safety Guardrail | `[NEED: moderation policy]` | `< 2` unresolved > 24h | Post-beta |
+| Squad Rooms created via invite links | North Star | `0` | `50` active rooms (5+ members) | 60 days post-pilot |
+| Pre-match / Break Call completion rate | Leading | `[NEED: pilot]` | `>= 45%` of room WAU | 30 days post-pilot |
+| Receipt share tap rate | Viral K-factor | `[NEED: pilot]` | `>= 15%` of ended matches | 30 days post-pilot |
+| `5xx` error rate / p95 API latency | Guardrail | `0%` / `<35ms` local | `<0.1%` / `<50ms` | Continuous |
 
----
-
-## 7. Rollout Plan
-
-1. **Phase 0 (Current — Prototype Foundation):** Harden container runtime, finalize Architecture/PRD docs, ship trademark-free Cricket + Football sample data and v1 in-memory fan-club API (`feat/zingsquad-core-api`).
-2. **Phase 1 (Closed Alpha — 50–100 Cricket & Football fans):** Connect Android app (`apps/android/`) to deployed API, add persistent storage (Postgres or Firestore) + basic post reporting/moderation, and measure D1/D7 retention and post creation rate.
-3. **Phase 2 (Open-Data Live Matchday Pilot):** Integrate license-cleared Cricket + Football schedules and stats (Cricsheet, OpenFootball, Wikidata; StatsBomb with attribution), run 2–3 fan-club matchday pilots, and verify hosting unit economics.
-4. **Rollback:** Revert container image tag to prior immutable SemVer release; `REC_API_ALLOW_SAMPLE_DATA=false` and `/readyz` gate prevent broken artifacts from accepting traffic.
-
----
-
-## 8. Open Questions
-
-| # | Question | Owner | Target |
-| --- | --- | --- | --- |
-| 1 | `[NEED: interview data]` Do Cricket and Football fans want structured victory-stat templates (e.g., player-of-the-match cards) more than freeform text posts? | Founder / PM | +2 weeks |
-| 2 | `[NEED: moderation design]` What lightweight reporting, profanity filtering, and rate-limiting rules launch before public user-generated posts? | Eng / Trust & Safety | Before Phase 1 |
-| 3 | Android package renamed to `com.zingsquad.app`; re-register Firebase app and add local `google-services.json`. | Founder / Eng | Ready for local run |
-| 4 | `[NEED: persistence choice]` Select Postgres vs. Firestore for durable posts, follows, polls, and likes beyond the 5,000-post in-memory v1 store. | Eng | Phase 1 |
-| 5 | `[NEED: legal check]` Verify exact StatsBomb Open Data attribution placement and ensure zero real-world club/athlete trademark misuse prior to public launch. | Founder | Before Phase 2 |
+- **Open:** `[NEED: 10–12 user interviews]` Validate willingness of 3–5 YouTube Cricket/Football creators to pin a ZingSquad room link during match streams.
+- **Open:** `[NEED: cloud storage]` Wire signed S3/R2/GCS upload URLs before enabling public video uploads.

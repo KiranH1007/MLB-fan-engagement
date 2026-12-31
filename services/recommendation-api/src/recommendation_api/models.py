@@ -273,7 +273,7 @@ class PollResponse(BaseModel):
     match_starts_at: str
     match_ends_at: str
     match_status: Literal["upcoming", "live", "ended"]
-    poll_kind: Literal["pre_match", "live"]
+    poll_kind: Literal["pre_match", "break", "post_match"]
     question: str
     options: list[str]
     counts: list[int]
@@ -429,3 +429,75 @@ class StoryListResponse(BaseModel):
 
     stories: list[StoryResponse]
     total: int
+
+
+SquadHostType = Literal["friends", "creator"]
+
+
+class SquadCreateRequest(BaseModel):
+    """Payload for creating a private friends or creator-hosted Squad Room."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(..., min_length=2, max_length=60)
+    sport: SportType
+    owner_id: str = Field(..., min_length=1, max_length=128)
+    host_type: SquadHostType = "friends"
+    youtube_url: str | None = Field(default=None, max_length=256)
+
+    @field_validator("youtube_url")
+    @classmethod
+    def validate_youtube_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        cleaned = value.strip()
+        if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+            raise ValueError("youtube_url must start with https:// or http://.")
+        return cleaned
+
+
+class SquadJoinRequest(BaseModel):
+    """Payload for joining a Squad Room via 6-character invite code."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    invite_code: str = Field(..., min_length=4, max_length=12)
+    user_id: str = Field(..., min_length=1, max_length=128)
+
+
+class SquadRoomResponse(BaseModel):
+    """Serialized private or creator-hosted Squad Room."""
+
+    room_id: str
+    name: str
+    sport: SportType
+    owner_id: str
+    host_type: SquadHostType
+    invite_code: str
+    invite_path: str
+    youtube_url: str | None = None
+    member_count: int
+    joined: bool
+    created_at: str
+
+
+class SquadListResponse(BaseModel):
+    """List of Squad Rooms visible to the active fan."""
+
+    squads: list[SquadRoomResponse]
+    total: int
+
+
+class SquadReceiptResponse(BaseModel):
+    """Shareable end-of-match receipt card for WhatsApp/Instagram."""
+
+    room_id: str
+    room_name: str
+    invite_code: str
+    sport: SportType
+    match_label: str
+    total_members: int
+    top_caller: str
+    accuracy_pct: int
+    headline: str
+    share_text: str
