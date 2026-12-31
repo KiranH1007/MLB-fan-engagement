@@ -3,15 +3,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Obsidian architectural stadium arch forming an abstract A -->
+    <!-- Obsidian squad shield -->
     <path
         android:fillColor="#141413"
-        android:pathData="M54,20 L80,82 L68,82 L54,48 L40,82 L28,82 Z" />
-    <!-- Burnished gold crossbar & championship diamond vertex -->
+        android:pathData="M54,18 L82,28 L82,56 C82,73 69,85 54,91 C39,85 26,73 26,56 L26,28 Z" />
+    <!-- Burnished champagne gold lightning-Z monogram -->
     <path
         android:fillColor="#C9971F"
-        android:pathData="M43,62 L65,62 L62,70 L46,70 Z" />
-    <path
-        android:fillColor="#C9971F"
-        android:pathData="M54,29 L59,36 L54,43 L49,36 Z" />
+        android:pathData="M37,37 L71,37 L71,45 L49,64 L71,64 L71,72 L37,72 L37,64 L59,45 L37,45 Z" />
 </vector>

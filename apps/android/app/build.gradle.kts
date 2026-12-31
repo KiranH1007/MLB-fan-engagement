@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.arenaclub.app"
+    namespace = "com.zingsquad.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.arenaclub.app"
+        applicationId = "com.zingsquad.app"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
@@ -21,14 +21,14 @@ android {
 
     buildTypes {
         debug {
-            val debugApiUrl = (project.findProperty("ARENA_CLUB_API_URL") as? String)
+            val debugApiUrl = (project.findProperty("ZING_SQUAD_API_URL") as? String)
                 ?: "http://10.0.2.2:8080"
-            buildConfigField("String", "ARENA_CLUB_API_URL", "\"$debugApiUrl\"")
+            buildConfigField("String", "ZING_SQUAD_API_URL", "\"$debugApiUrl\"")
         }
         release {
-            val releaseApiUrl = (project.findProperty("ARENA_CLUB_API_URL") as? String)
+            val releaseApiUrl = (project.findProperty("ZING_SQUAD_API_URL") as? String)
                 ?: "https://api.example.com"
-            buildConfigField("String", "ARENA_CLUB_API_URL", "\"$releaseApiUrl\"")
+            buildConfigField("String", "ZING_SQUAD_API_URL", "\"$releaseApiUrl\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

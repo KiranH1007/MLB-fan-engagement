@@ -1,4 +1,4 @@
-"""Pydantic request and response schemas for the ArenaClub API."""
+"""Pydantic request and response schemas for the ZingSquad API."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ class ClubSummary(BaseModel):
 
 
 class ClubListResponse(BaseModel):
-    """Response payload listing ArenaClub fan clubs."""
+    """Response payload listing ZingSquad fan clubs."""
 
     clubs: list[ClubSummary]
     total: int
@@ -206,7 +206,7 @@ class FollowClubResponse(BaseModel):
 
 
 class FeedItem(BaseModel):
-    """Ranked ArenaClub home feed entry."""
+    """Ranked ZingSquad home feed entry."""
 
     post: PostResponse
     reason: FeedReason
@@ -214,7 +214,7 @@ class FeedItem(BaseModel):
 
 
 class FeedResponse(BaseModel):
-    """Personalized ArenaClub home feed payload."""
+    """Personalized ZingSquad home feed payload."""
 
     user_id: str
     items: list[FeedItem]
@@ -307,7 +307,7 @@ class PollVoteResponse(BaseModel):
 
 
 class LeaderboardEntryResponse(BaseModel):
-    """Single ranked fan on the ArenaClub leaderboard."""
+    """Single ranked fan on the ZingSquad leaderboard."""
 
     rank: int
     user_id: str
@@ -321,7 +321,7 @@ class LeaderboardEntryResponse(BaseModel):
 
 
 class LeaderboardResponse(BaseModel):
-    """Ranked ArenaClub fan leaderboard payload."""
+    """Ranked ZingSquad fan leaderboard payload."""
 
     entries: list[LeaderboardEntryResponse]
     sport_filter: SportType | None = None
@@ -352,7 +352,7 @@ class RewardTierStatus(BaseModel):
 
 
 class ProfileWalletResponse(BaseModel):
-    """Fan profile Arena Coins wallet and reward breakdown."""
+    """Fan profile Zing Coins wallet and reward breakdown."""
 
     user_id: str
     preferred_sport: SportType | None = None

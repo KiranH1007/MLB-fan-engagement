@@ -1,5 +1,5 @@
 
-package com.arenaclub.app
+package com.zingsquad.app
 import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
@@ -17,23 +17,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
-import com.arenaclub.app.ui.ClubsScreen
-import com.arenaclub.app.ui.FavoritesScreen
-import com.arenaclub.app.ui.MainScreen
-import com.arenaclub.app.ui.theme.ArenaClubTheme
+import com.zingsquad.app.ui.ClubsScreen
+import com.zingsquad.app.ui.FavoritesScreen
+import com.zingsquad.app.ui.MainScreen
+import com.zingsquad.app.ui.theme.ZingSquadTheme
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.FirebaseFirestore
 
-/** Launcher activity hosting Compose navigation for ArenaClub. */
+/** Launcher activity hosting Compose navigation for ZingSquad. */
 class LoginActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            ArenaClubTheme {
+            ZingSquadTheme {
                 Scaffold { innerPadding ->
                     Surface(
                         modifier = Modifier
@@ -84,7 +84,7 @@ fun LoginScreen(navController: NavHostController) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(text = "ArenaClub", color = Color.Black, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Text(text = "ZingSquad", color = Color.Black, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(16.dp))
 
         TextField(

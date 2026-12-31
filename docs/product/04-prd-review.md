@@ -1,8 +1,8 @@
-# PRD Review: ArenaClub v1
+# PRD Review: ZingSquad v1
 
 | Field | Value |
 | --- | --- |
-| **Document Reviewed** | [`03-prd.md`](03-prd.md) — ArenaClub v1 |
+| **Document Reviewed** | [`03-prd.md`](03-prd.md) — ZingSquad v1 |
 | **Reviewer** | Self-Audit (Amazon PRFAQ / `prd-review` v3.0 rubric) |
 | **Review Date** | 2026-12-31 |
 
@@ -63,7 +63,7 @@
 | # | Check | Status | Notes |
 | --- | --- | :---: | --- |
 | 4.1 | Components broken down with risk | ⚠️ | Phases are sequential, but durability (in-memory store), moderation, and Android package rename risks should carry explicit owner dates. |
-| 4.2 | Data feasibility & licensing verified | ⚠️ | Strategy commits to open datasets and trademark-free synthetic fixtures; exact commercial license clearance is tracked separately on `docs/arenaclub-data-and-market`. |
+| 4.2 | Data feasibility & licensing verified | ⚠️ | Strategy commits to open datasets and trademark-free synthetic fixtures; exact commercial license clearance is tracked separately on `docs/zingsquad-data-and-market`. |
 | 4.3 | MVP narrowed with rationale | ✅ | Strong Non-Goals placed early in Section 4 (no video, no wagering, no extra sports in v1). |
 | 4.4 | Phased roadmap (`Phase 0 -> 2`) | ✅ | Cleanly sequences prototype, closed alpha, and open-data matchday pilot. |
 | 4.5 | Linked back to risks | ✅ | Defers public launch until persistence, moderation, and legal attribution gates pass. |
@@ -101,6 +101,6 @@
 | | |
 | --- | --- |
 | **Rating** | **Needs Work** *(strong product clarity, non-goals, and UX/API spec; unvalidated demand, missing moderation design, and no cost/monetization model)* |
-| **Top Strengths** | 1. Crisp consumer identity (**ArenaClub**, Cricket + Football first) with disciplined Non-Goals protecting v1 scope.<br>2. Concrete 15-case UX/API behavior matrix covering bounded memory, FIFO eviction, cold-start fallback, and observability.<br>3. Honest flagging of `[NEED: ...]` baselines, synthetic-first CI hygiene, and trademark/open-data caution. |
+| **Top Strengths** | 1. Crisp consumer identity (**ZingSquad**, Cricket + Football first) with disciplined Non-Goals protecting v1 scope.<br>2. Concrete 15-case UX/API behavior matrix covering bounded memory, FIFO eviction, cold-start fallback, and observability.<br>3. Honest flagging of `[NEED: ...]` baselines, synthetic-first CI hygiene, and trademark/open-data caution. |
 | **Top Gaps** | 1. **Zero primary fan interviews (`n = 0`) and zero pilot clubs** — interview 12–15 Cricket/Football fans before investing in heavy backend features.<br>2. **No concrete UGC moderation / poll API spec** — define reporting, rate limits, club-admin removal, and poll schema before any closed alpha.<br>3. **No persistence, telemetry, or cost plan** — in-memory 5,000-post storage is great for prototype verification but cannot survive container restarts in Phase 1; add analytics ownership and monthly unit-cost estimates. |
-| **Next Step** | Complete `docs/arenaclub-data-and-market` merge, run 12–15 fan/admin interviews, confirm persistence + moderation design, and tighten Phase 1 go/no-go thresholds before opening closed alpha. |
+| **Next Step** | Complete `docs/zingsquad-data-and-market` merge, run 12–15 fan/admin interviews, confirm persistence + moderation design, and tighten Phase 1 go/no-go thresholds before opening closed alpha. |

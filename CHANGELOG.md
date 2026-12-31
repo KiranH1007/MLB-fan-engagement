@@ -18,6 +18,7 @@ All notable changes to **MLB Fan Connect** are documented in this file following
 - Consolidated architecture guide and key design decisions in `docs/ARCHITECTURE.md`.
 
 ### Changed
+- Rebranded product, Android package (`com.zingsquad.app`), SQLite DB (`zingsquad.db`), rewards (**Zing Coins**), branch (`feat/zingsquad-v1`), logo, and documentation to **ZingSquad** (replacing the colliding `ArenaClub` name).
 - Standardized product naming to **PulseFeed** (Personalization & Feed Ranking API) across `README.md`, `docs/product/`, and `services/recommendation-api/`, replacing "middleware" jargon.
 - Upgraded Dockerfile and CI Python runtime target to `3.14` (`python:3.14-slim`, `PYTHONUTF8=1`, BuildKit pip cache mount).
 - Restructured repository into standard monorepo layout (`apps/android/`, `services/recommendation-api/`, `notebooks/`, `docs/`).

@@ -1,8 +1,8 @@
 """SQLite-backed match fixture and poll store with automatic 24h TTL cleanup.
 
-Persists matches, polls, raw per-voter rows, and permanent Arena Coins vote
+Persists matches, polls, raw per-voter rows, and permanent Zing Coins vote
 credits across restarts. Raw ``poll_votes`` rows are purged 24 hours after a
-match ends while compact poll summaries and earned Arena Coins remain intact.
+match ends while compact poll summaries and earned Zing Coins remain intact.
 """
 
 from __future__ import annotations

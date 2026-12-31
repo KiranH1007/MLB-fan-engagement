@@ -1,4 +1,4 @@
-"""Self-contained interactive web preview UI for ArenaClub.
+"""Self-contained interactive web preview UI for ZingSquad.
 
 Demonstrates the full daily fan habit loop (Match-Day Polls -> Victory-Stat
 & Media Posts -> Debate Comments -> Fan Leaderboard) with automatic sport
@@ -7,12 +7,12 @@ filtering per active fan profile.
 
 from __future__ import annotations
 
-ARENACLUB_HTML = """<!doctype html>
+ZINGSQUAD_HTML = """<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ArenaClub — Match-Day Fan Clubs, Polls & Victory Stats</title>
+  <title>ZingSquad — Match-Day Fan Clubs, Polls & Victory Stats</title>
   <style>
     :root {
       --bg: #faf9f6;
@@ -380,8 +380,8 @@ ARENACLUB_HTML = """<!doctype html>
   <header>
     <div class="nav">
       <div class="brand">
-        <img src="/brand/logo.jpg" alt="ArenaClub logo" style="width:36px;height:36px;border-radius:10px;border:1px solid var(--border);object-fit:cover;" />
-        <span>Arena<span style="color:var(--gold);">Club</span></span>
+        <img src="/brand/logo.jpg" alt="ZingSquad logo" style="width:36px;height:36px;border-radius:10px;border:1px solid var(--border);object-fit:cover;" />
+        <span>Zing<span style="color:var(--gold);">Squad</span></span>
       </div>
       <div class="controls">
         <select id="userSelect" class="user-select" aria-label="Active fan profile">
@@ -550,7 +550,7 @@ ARENACLUB_HTML = """<!doctype html>
         renderClubOptions();
         render();
       } catch (err) {
-        $("content").innerHTML = `<div class="card empty">Could not reach ArenaClub API: ${esc(err.message)}</div>`;
+        $("content").innerHTML = `<div class="card empty">Could not reach ZingSquad API: ${esc(err.message)}</div>`;
       }
     }
 
@@ -754,7 +754,7 @@ ARENACLUB_HTML = """<!doctype html>
                 <span class="pill pill-gold">${esc(w.badge)}</span>
               </div>
               <div style="background:var(--gold-soft);border:1px solid rgba(184,134,11,0.35);border-radius:14px;padding:16px;">
-                <div class="meta">Arena Coins Balance</div>
+                <div class="meta">Zing Coins Balance</div>
                 <div style="font-size:2rem;font-weight:800;color:var(--gold);margin:4px 0;">${esc(w.arena_coins)} <span style="font-size:0.95rem;color:var(--muted);font-weight:600;">coins</span></div>
                 <div style="height:8px;background:rgba(20,20,19,0.08);border-radius:999px;overflow:hidden;margin:10px 0 8px;">
                   <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#141413,#c9971f);"></div>
@@ -775,7 +775,7 @@ ARENACLUB_HTML = """<!doctype html>
               <div class="grid" style="gap:8px;margin-top:4px;">
                 ${w.tiers.map((t) => `
                   <div class="lb-row" style="grid-template-columns:1fr auto;">
-                    <div><strong>${esc(t.label)}</strong><div class="meta">${esc(t.coins_required)} Arena Coins</div></div>
+                    <div><strong>${esc(t.label)}</strong><div class="meta">${esc(t.coins_required)} Zing Coins</div></div>
                     <span class="pill ${t.unlocked ? "pill-cricket" : "pill-reason"}">${t.unlocked ? "Unlocked" : "Locked"}</span>
                   </div>`).join("")}
               </div>
@@ -853,7 +853,7 @@ ARENACLUB_HTML = """<!doctype html>
       const shareBtn = event.target.closest("[data-share]");
       if (shareBtn) {
         try {
-          await navigator.clipboard.writeText(`ArenaClub — ${shareBtn.dataset.share}`);
+          await navigator.clipboard.writeText(`ZingSquad — ${shareBtn.dataset.share}`);
           showToast("Copied post link text!");
         } catch {
           showToast("Share ready: " + shareBtn.dataset.share);

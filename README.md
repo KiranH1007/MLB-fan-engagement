@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/app-icon.jpg" alt="ArenaClub icon" width="112" />
+  <img src="docs/assets/app-icon.jpg" alt="ZingSquad icon" width="112" />
 </p>
 
-# ArenaClub
+# ZingSquad
 
 [![CI](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
@@ -11,7 +11,7 @@
 
 **Where Cricket and Football fans connect.** Follow athletes and fan clubs, share verified victory stats and match moments, run matchday polls, and keep up with a personalized home feed built around the teams you actually care about.
 
-ArenaClub launches with **Cricket and Football** first, designed around open, commercially safe sports data and a fast, bounded-memory backend that runs in a single container.
+ZingSquad launches with **Cricket and Football** first, designed around open, commercially safe sports data and a fast, bounded-memory backend that runs in a single container.
 
 ---
 
@@ -19,7 +19,7 @@ ArenaClub launches with **Cricket and Football** first, designed around open, co
 
 ```mermaid
 flowchart TD
-    A["Open ArenaClub App"] --> B["Choose Sports: Cricket and Football"]
+    A["Open ZingSquad App"] --> B["Choose Sports: Cricket and Football"]
     B --> C["Follow Fan Clubs and Athletes"]
     C --> D["Browse Personalized Home Feed"]
     D --> E{"Matchday Action"}
@@ -37,7 +37,7 @@ flowchart TD
 ```mermaid
 flowchart LR
     Android["Android Client (Kotlin and Compose)"] -->|"Auth and Profile"| Firebase["Firebase Auth and Firestore"]
-    Android -->|"HTTPS GET and POST (5s timeout, 1 MiB cap)"| API["ArenaClub API (services/recommendation-api)"]
+    Android -->|"HTTPS GET and POST (5s timeout, 1 MiB cap)"| API["ZingSquad API (services/recommendation-api)"]
     OpenData["Open Sports Data (Cricsheet, OpenFootball, StatsBomb, Wikidata)"] -->|"License-Checked ETL"| ETL["data_pipeline.py (Streaming JSONL)"]
     Synthetic["scripts/generate_sample_data.py"] -->|"Local Dev and CI Events"| ETL
     ETL -->|"Validated JSON Artifact"| Store["In-Memory Index, Bounded Stores, and LRU Cache"]
@@ -60,11 +60,11 @@ flowchart LR
 ```text
 .
 ├── apps/android/                  # Kotlin and Jetpack Compose Android client + adaptive vector icon
-├── services/recommendation-api/   # ArenaClub FastAPI backend service + unit tests + Dockerfile
+├── services/recommendation-api/   # ZingSquad FastAPI backend service + unit tests + Dockerfile
 ├── scripts/                       # Synthetic event generator for local development and CI
 ├── docs/                          # Architecture guide, app icon, and product discovery docs
 │   ├── ARCHITECTURE.md            # End-to-end flows, system design, and sequence diagrams
-│   ├── assets/app-icon.jpg        # ArenaClub app icon
+│   ├── assets/app-icon.jpg        # ZingSquad app icon
 │   └── product/                   # Market research, user research, PRD v1, and PRD review
 ├── .github/                       # CI workflow, CODEOWNERS, PR and Issue templates
 ├── docker-compose.yml             # Local container stack
@@ -84,10 +84,10 @@ python scripts/generate_sample_data.py --output artifacts/synthetic_events.jsonl
 PYTHONPATH=services/recommendation-api/src python -m recommendation_api.data_pipeline \
   --input artifacts/synthetic_events.jsonl --output artifacts/recommendation_index.json
 
-# 3. Start the ArenaClub API locally
+# 3. Start the ZingSquad API locally
 pip install -r services/recommendation-api/requirements.txt
 python -m uvicorn recommendation_api.main:app --app-dir services/recommendation-api/src --reload --port 8080
-# Open http://127.0.0.1:8080/ for the interactive ArenaClub web preview, or /docs for Swagger UI
+# Open http://127.0.0.1:8080/ for the interactive ZingSquad web preview, or /docs for Swagger UI
 
 # Or run via Docker Compose
 docker compose up --build
@@ -104,12 +104,12 @@ All core health, recommendation, fan-club, victory-stat post, like, follow, and 
 | `GET` | `/v1/recommendations?user_id=<id>&limit=10` | Personalized content recommendations (`userid` alias supported) | Active |
 | `POST` | `/v1/recommendations` | JSON body `{"user_id": "<id>", "limit": 10}` | Active |
 | `GET` | `/` | Backward-compatible route for legacy callers | Active |
-| `GET` | `/v1/clubs?sport=cricket\|football` | List fan clubs with follower counts and sport filter | `feat/arenaclub-core-api` |
-| `GET` | `/v1/clubs/{club_id}/posts?limit=20` | List victory-stat posts for a club (`limit <= 50`, newest first) | `feat/arenaclub-core-api` |
-| `POST` | `/v1/posts` | Share a victory-stat post (`stats` capped at 10 scalar entries, 5,000-post FIFO cap) | `feat/arenaclub-core-api` |
-| `POST` | `/v1/posts/{post_id}/like` | Increment like count (`404` if post does not exist) | `feat/arenaclub-core-api` |
-| `POST` | `/v1/clubs/{club_id}/follow` | Follow a club so its moments appear in the fan's feed | `feat/arenaclub-core-api` |
-| `GET` | `/v1/feed?user_id=<id>&limit=20` | Personalized home feed blending followed clubs, recent stats, and popular fallback | `feat/arenaclub-core-api` |
+| `GET` | `/v1/clubs?sport=cricket\|football` | List fan clubs with follower counts and sport filter | `feat/zingsquad-core-api` |
+| `GET` | `/v1/clubs/{club_id}/posts?limit=20` | List victory-stat posts for a club (`limit <= 50`, newest first) | `feat/zingsquad-core-api` |
+| `POST` | `/v1/posts` | Share a victory-stat post (`stats` capped at 10 scalar entries, 5,000-post FIFO cap) | `feat/zingsquad-core-api` |
+| `POST` | `/v1/posts/{post_id}/like` | Increment like count (`404` if post does not exist) | `feat/zingsquad-core-api` |
+| `POST` | `/v1/clubs/{club_id}/follow` | Follow a club so its moments appear in the fan's feed | `feat/zingsquad-core-api` |
+| `GET` | `/v1/feed?user_id=<id>&limit=20` | Personalized home feed blending followed clubs, recent stats, and popular fallback | `feat/zingsquad-core-api` |
 
 Example request against the currently active baseline endpoint:
 
@@ -145,7 +145,7 @@ All settings use the `REC_API_` prefix (see [`config.py`](services/recommendatio
 
 ### Android Client
 
-`apps/android/` contains the Kotlin and Jetpack Compose client (`com.arenaclub.app`), wired to the live ArenaClub endpoints (`/v1/clubs`, `/v1/feed`, `/v1/posts`, `/like`, `/follow`) via `ArenaClubApiClient`. Register `com.arenaclub.app` in Firebase, place `google-services.json` locally at `apps/android/app/google-services.json`, and start the backend on port `8080` — debug builds default to `http://10.0.2.2:8080` (override via `-PARENA_CLUB_API_URL=https://your-host`). Release builds enforce HTTPS (`usesCleartextTraffic="false"`).
+`apps/android/` contains the Kotlin and Jetpack Compose client (`com.zingsquad.app`), wired to the live ZingSquad endpoints (`/v1/clubs`, `/v1/feed`, `/v1/posts`, `/like`, `/follow`) via `ZingSquadApiClient`. Register `com.zingsquad.app` in Firebase, place `google-services.json` locally at `apps/android/app/google-services.json`, and start the backend on port `8080` — debug builds default to `http://10.0.2.2:8080` (override via `-PZING_SQUAD_API_URL=https://your-host`). Release builds enforce HTTPS (`usesCleartextTraffic="false"`).
 
 ---
 
@@ -160,7 +160,7 @@ All settings use the `REC_API_` prefix (see [`config.py`](services/recommendatio
 ## Product & Engineering Docs
 
 - **Architecture:** [Architecture Overview & Flowcharts](docs/ARCHITECTURE.md)
-- **Product Discovery (`docs/product/`):** [PRD v1](docs/product/03-prd.md) · [PRD Review](docs/product/04-prd-review.md) · [Market Research](docs/product/01-market-research.md) *(ArenaClub update on `docs/arenaclub-data-and-market`)* · [User Research](docs/product/02-user-research.md) *(ArenaClub update on `docs/arenaclub-data-and-market`)*
+- **Product Discovery (`docs/product/`):** [PRD v1](docs/product/03-prd.md) · [PRD Review](docs/product/04-prd-review.md) · [Market Research](docs/product/01-market-research.md) *(ZingSquad update on `docs/zingsquad-data-and-market`)* · [User Research](docs/product/02-user-research.md) *(ZingSquad update on `docs/zingsquad-data-and-market`)*
 - **Governance:** [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
 Licensed under [MIT](LICENSE).

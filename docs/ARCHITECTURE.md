@@ -1,6 +1,6 @@
-# ArenaClub Architecture Overview
+# ZingSquad Architecture Overview
 
-ArenaClub is a consumer multi-sport fan engagement platform launching with **Cricket and Football** first. Fans follow athletes and fan clubs, share structured victory stats and match moments, participate in polls and reactions, and browse a fast, deterministic home feed.
+ZingSquad is a consumer multi-sport fan engagement platform launching with **Cricket and Football** first. Fans follow athletes and fan clubs, share structured victory stats and match moments, participate in polls and reactions, and browse a fast, deterministic home feed.
 
 ---
 
@@ -8,7 +8,7 @@ ArenaClub is a consumer multi-sport fan engagement platform launching with **Cri
 
 ```mermaid
 flowchart TD
-    Start["Launch ArenaClub"] --> Auth["Sign In (Firebase Auth)"]
+    Start["Launch ZingSquad"] --> Auth["Sign In (Firebase Auth)"]
     Auth --> Onboard["Pick Launch Sports (Cricket and Football)"]
     Onboard --> Clubs["Browse and Follow Fan Clubs"]
     Clubs --> Athletes["Follow Athletes in Each Club"]
@@ -51,7 +51,7 @@ flowchart LR
         JSON["Validated JSON Index Artifact"]
     end
 
-    subgraph ServiceTier ["ArenaClub Backend (services/recommendation-api)"]
+    subgraph ServiceTier ["ZingSquad Backend (services/recommendation-api)"]
         API["FastAPI Service (Uvicorn, Non-Root UID 10001)"]
         IDX["In-Memory Index and LRU Cache (max 1024)"]
         FAN["Bounded Fan-Club and Post Store (FIFO max 5000)"]
@@ -80,8 +80,8 @@ flowchart LR
 sequenceDiagram
     actor Fan as Fan (Author)
     actor Follower as Follower (Club Member)
-    participant App as ArenaClub Android App
-    participant API as ArenaClub API (FastAPI)
+    participant App as ZingSquad Android App
+    participant API as ZingSquad API (FastAPI)
     participant Store as Bounded Post and Follow Store
     participant Feed as Feed Blender and Cache
 
@@ -109,8 +109,8 @@ sequenceDiagram
 
 | Path | Responsibility | Notes |
 | --- | --- | --- |
-| `apps/android/` | Kotlin and Jetpack Compose Material 3 client (`com.arenaclub.app`) | Uses Firebase Auth/Firestore, `ArenaClubApiClient` (`/v1/clubs`, `/v1/feed`, `/v1/posts`, `/like`, `/follow`), and debug-only cleartext config for `10.0.2.2:8080`. |
-| `services/recommendation-api/` | Stateless FastAPI backend service (`python:3.14-slim`) | Loads validated JSON index once at startup; exposes health probes and recommendation routes on this branch, with fan-club/post/feed routes tracked on `feat/arenaclub-core-api`. |
+| `apps/android/` | Kotlin and Jetpack Compose Material 3 client (`com.zingsquad.app`) | Uses Firebase Auth/Firestore, `ZingSquadApiClient` (`/v1/clubs`, `/v1/feed`, `/v1/posts`, `/like`, `/follow`), and debug-only cleartext config for `10.0.2.2:8080`. |
+| `services/recommendation-api/` | Stateless FastAPI backend service (`python:3.14-slim`) | Loads validated JSON index once at startup; exposes health probes and recommendation routes on this branch, with fan-club/post/feed routes tracked on `feat/zingsquad-core-api`. |
 | `services/recommendation-api/src/recommendation_api/data_pipeline.py` | Streaming `O(n)` JSON/JSONL ETL | Produces compact JSON artifacts (`user_players`, `player_content`, `popular_content`) with deduplicated sets. |
 | `scripts/generate_sample_data.py` | Local dev and CI event generator | Emits deterministic synthetic JSONL events with zero copyrighted logos or scraped data. |
 | `docker-compose.yml` & `services/recommendation-api/Dockerfile` | Hardened single-container runtime | Non-root UID `10001`, `read_only: true`, `tmpfs: /tmp`, `cap_drop: [ALL]`, `256m` memory cap, `0.5` CPU, `/healthz` healthcheck. |
@@ -133,7 +133,7 @@ sequenceDiagram
 | `POST /v1/posts` | Share victory-stat post (`201`, bounded stats dict, 5,000-post FIFO cap) | Active |
 | `POST /v1/posts/{post_id}/like` | Increment post likes (`404` if missing) | Active |
 | `POST /v1/clubs/{club_id}/follow` | Follow club to personalize home feed immediately | Active |
-| `GET /v1/feed` | Personalized ArenaClub home feed blending follows, recency, and fallback | Active |
+| `GET /v1/feed` | Personalized ZingSquad home feed blending follows, recency, and fallback | Active |
 
 ---
 

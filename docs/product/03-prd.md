@@ -1,4 +1,4 @@
-# ArenaClub v1 — Connect With Cricket & Football Fans, Follow Clubs, and Share Victory Stats
+# ZingSquad v1 — Connect With Cricket & Football Fans, Follow Clubs, and Share Victory Stats
 
 **Author:** Kiran Hiremath  
 **Date:** 2026-12-31  
@@ -63,14 +63,14 @@ GET /v1/feed?user_id=<id>&limit=<1..50>   (with X-Request-ID + X-Response-Time-M
 Android Client (apps/android) renders club moments, victory cards, and reactions
 ```
 
-*(Note: Full Mermaid diagrams for fan journey, system ingestion, and post-to-feed sequence live in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md). Backend v1 fan-club routes are developed on `feat/arenaclub-core-api`.)*
+*(Note: Full Mermaid diagrams for fan journey, system ingestion, and post-to-feed sequence live in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md). Backend v1 fan-club routes are developed on `feat/zingsquad-core-api`.)*
 
 ### Core Requirements (User Stories)
 
 1. **As a Cricket or Football fan**, I can filter fan clubs by sport, follow my favorite clubs and athletes, and immediately see their latest victory stats in my home feed.
 2. **As a matchday contributor**, I can share a victory-stat post with a headline, sport, club, optional tags, and structured numeric/text stat lines (capped at 10 scalar entries) so my club celebrates cleanly without chat clutter.
 3. **As a returning fan**, I can like standout moments, discover popular posts when I follow few clubs (cold start), and experience fast, predictable feed loads with deterministic ordering.
-4. **As an operator**, I can run the entire ArenaClub backend in a single hardened container (`docker compose up`) with health/readiness probes, bounded memory, and correlation IDs on every request.
+4. **As an operator**, I can run the entire ZingSquad backend in a single hardened container (`docker compose up`) with health/readiness probes, bounded memory, and correlation IDs on every request.
 
 ### UX & API Behavior Specification (15 Concrete Cases)
 
@@ -113,7 +113,7 @@ Android Client (apps/android) renders club moments, victory cards, and reactions
 
 ## 7. Rollout Plan
 
-1. **Phase 0 (Current — Prototype Foundation):** Harden container runtime, finalize Architecture/PRD docs, ship trademark-free Cricket + Football sample data and v1 in-memory fan-club API (`feat/arenaclub-core-api`).
+1. **Phase 0 (Current — Prototype Foundation):** Harden container runtime, finalize Architecture/PRD docs, ship trademark-free Cricket + Football sample data and v1 in-memory fan-club API (`feat/zingsquad-core-api`).
 2. **Phase 1 (Closed Alpha — 50–100 Cricket & Football fans):** Connect Android app (`apps/android/`) to deployed API, add persistent storage (Postgres or Firestore) + basic post reporting/moderation, and measure D1/D7 retention and post creation rate.
 3. **Phase 2 (Open-Data Live Matchday Pilot):** Integrate license-cleared Cricket + Football schedules and stats (Cricsheet, OpenFootball, Wikidata; StatsBomb with attribution), run 2–3 fan-club matchday pilots, and verify hosting unit economics.
 4. **Rollback:** Revert container image tag to prior immutable SemVer release; `REC_API_ALLOW_SAMPLE_DATA=false` and `/readyz` gate prevent broken artifacts from accepting traffic.
@@ -126,6 +126,6 @@ Android Client (apps/android) renders club moments, victory cards, and reactions
 | --- | --- | --- | --- |
 | 1 | `[NEED: interview data]` Do Cricket and Football fans want structured victory-stat templates (e.g., player-of-the-match cards) more than freeform text posts? | Founder / PM | +2 weeks |
 | 2 | `[NEED: moderation design]` What lightweight reporting, profanity filtering, and rate-limiting rules launch before public user-generated posts? | Eng / Trust & Safety | Before Phase 1 |
-| 3 | Android package renamed to `com.arenaclub.app`; re-register Firebase app and add local `google-services.json`. | Founder / Eng | Ready for local run |
+| 3 | Android package renamed to `com.zingsquad.app`; re-register Firebase app and add local `google-services.json`. | Founder / Eng | Ready for local run |
 | 4 | `[NEED: persistence choice]` Select Postgres vs. Firestore for durable posts, follows, polls, and likes beyond the 5,000-post in-memory v1 store. | Eng | Phase 1 |
 | 5 | `[NEED: legal check]` Verify exact StatsBomb Open Data attribution placement and ensure zero real-world club/athlete trademark misuse prior to public launch. | Founder | Before Phase 2 |

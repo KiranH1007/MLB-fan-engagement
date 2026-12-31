@@ -1,4 +1,4 @@
-# Market Research: ArenaClub — Consumer Multi-Sport Fan Club App
+# Market Research: ZingSquad — Consumer Multi-Sport Fan Club App
 
 **Category:** Consumer Sports Fan Engagement, Community & Match-Moment Social App  
 **Launch Verticals:** **Cricket + Football (Soccer)** first, extensible to additional sports  
@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-The global sports fan engagement ecosystem sits at **$6.9B–$8.1B+ in 2026** (11%–17% CAGR), led by **football (~34%–35% global share)** and hyper-growth mobile volume in **Asia-Pacific**, powered by **cricket**. Yet fans still juggle fragmented apps: fast scoreboards with weak community (**FotMob**, **Cricbuzz**), chaotic anonymous forums (**Reddit**), siloed chat servers (**Discord**), ephemeral post-match audio (**X Spaces**), or Web3/commerce distractions (**Socios.com**, **Fanatics Live**). **ArenaClub** targets the white space between them: a **single, fast, multi-sport fan-club home** where supporters follow clubs and athletes, connect inside structured fan clubs, and share crisp **victory-stat cards and match moments** — built on clean, commercially safe open data without Web3 friction.
+The global sports fan engagement ecosystem sits at **$6.9B–$8.1B+ in 2026** (11%–17% CAGR), led by **football (~34%–35% global share)** and hyper-growth mobile volume in **Asia-Pacific**, powered by **cricket**. Yet fans still juggle fragmented apps: fast scoreboards with weak community (**FotMob**, **Cricbuzz**), chaotic anonymous forums (**Reddit**), siloed chat servers (**Discord**), ephemeral post-match audio (**X Spaces**), or Web3/commerce distractions (**Socios.com**, **Fanatics Live**). **ZingSquad** targets the white space between them: a **single, fast, multi-sport fan-club home** where supporters follow clubs and athletes, connect inside structured fan clubs, and share crisp **victory-stat cards and match moments** — built on clean, commercially safe open data without Web3 friction.
 
 ---
 
@@ -38,11 +38,11 @@ The global sports fan engagement ecosystem sits at **$6.9B–$8.1B+ in 2026** (1
 
 ## Competitive Landscape
 
-ArenaClub competes across **four adjacent categories** rather than a single direct clone: (1) Score & Media Hubs, (2) General Social Forums/Chat, (3) Live Audio Rooms, and (4) Commerce / Web3 Fan Apps.
+ZingSquad competes across **four adjacent categories** rather than a single direct clone: (1) Score & Media Hubs, (2) General Social Forums/Chat, (3) Live Audio Rooms, and (4) Commerce / Web3 Fan Apps.
 
 ### Key Competitors & Substitutes
 
-| Platform | Category | Reported Scale *(2025–2026)* | Core Strength | Key Gap ArenaClub Exploits |
+| Platform | Category | Reported Scale *(2025–2026)* | Core Strength | Key Gap ZingSquad Exploits |
 | --- | --- | --- | --- | --- |
 | **OneFootball** | Football media & scores | ~200M MAU *(reported)* | Club/federation partnerships, news, highlights, PPV streaming | Football-only; editorial broadcast feel over fan-to-fan victory-stat clubs |
 | **FotMob** | Football live scores & stats | 20M+ core users *(reported)* | Clean UI, fast alerts, 500+ leagues, deep xG/match stats | Utility scoreboard; minimal social identity, fan clubs, or shareable UGC posts |
@@ -56,7 +56,7 @@ ArenaClub competes across **four adjacent categories** rather than a single dire
 
 ### Feature Comparison Matrix
 
-| Capability | OneFootball | FotMob | Cricbuzz | Reddit | Discord | X Spaces | Socios | Fanatics Live | ArenaClub *(Target v1)* |
+| Capability | OneFootball | FotMob | Cricbuzz | Reddit | Discord | X Spaces | Socios | Fanatics Live | ZingSquad *(Target v1)* |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Cricket + Football in one app | ✗ | ✗ | ✗ | ✓✓ *(separate subs)* | ✓ *(separate servers)* | ✓ | ✓ *(limited)* | ✓ *(collectibles)* | **✓✓✓** |
 | Dedicated Fan Clubs & athlete follows | ✓✓ | ✓ | ✗ | ✓ | ✓✓ | ✗ | ✓✓ | ✓ | **✓✓** |
@@ -70,7 +70,7 @@ ArenaClub competes across **four adjacent categories** rather than a single dire
 
 ### Gaps & Opportunities
 
-1. **The "post-match victory moment" loop is orphaned:** Fans check the final score in FotMob/Cricbuzz, screenshot a stat, jump to WhatsApp/Discord/Reddit to brag, and lose the moment in scrolling chat noise. ArenaClub owns the structured **victory-stat post → club feed → reaction** loop directly.
+1. **The "post-match victory moment" loop is orphaned:** Fans check the final score in FotMob/Cricbuzz, screenshot a stat, jump to WhatsApp/Discord/Reddit to brag, and lose the moment in scrolling chat noise. ZingSquad owns the structured **victory-stat post → club feed → reaction** loop directly.
 2. **Dual-sport identity bridge:** Football peaks August–May (weekends + UCL midweeks) while IPL/ICC cricket surges heavily March–June and major tournament windows. A single Cricket + Football graph naturally flattens off-season churn.
 3. **Zero Web3 / gambling / heavy-commerce baggage:** Mainstream fans fatigued by fan tokens (**Socios**) and betting/card-break prompts want a clean, pride-and-banter community built around clubs, stats, and athletes.
 
@@ -87,7 +87,7 @@ ArenaClub competes across **four adjacent categories** rather than a single dire
 
 ### Potential Consumer Monetization Paths *(Unvalidated)*
 
-| Model | Benchmarks in Market | Fit for ArenaClub | Risk |
+| Model | Benchmarks in Market | Fit for ZingSquad | Risk |
 | --- | --- | --- | --- |
 | **Freemium + Supporter Plus** | Ad-free/custom stat themes, club badges (similar to Reddit/Discord Nitro) | High for v1.x post-PMF | Low conversion in price-sensitive APAC markets |
 | **Creator / Fan-Club Memberships** | Paid supporter tiers (take rate on club-admin perks/exclusive threads) | Medium-High once clubs scale | Requires trust, payouts, and moderation tools |
@@ -99,7 +99,7 @@ ArenaClub competes across **four adjacent categories** rather than a single dire
 
 ## Open-Data Licensing Foundation
 
-Unlike competitors paying seven-figure annual fees for live broadcast/stats feeds before proving community retention, ArenaClub can ship v1 on **commercially permissible open datasets** — documented in detail in [`../DATA_SOURCES.md`](../DATA_SOURCES.md):
+Unlike competitors paying seven-figure annual fees for live broadcast/stats feeds before proving community retention, ZingSquad can ship v1 on **commercially permissible open datasets** — documented in detail in [`../DATA_SOURCES.md`](../DATA_SOURCES.md):
 
 - **Cricsheet (`ODC-BY` / `CC BY 4.0`):** Commercial OK with attribution — powers post-match Cricket victory stats & registers.
 - **OpenFootball (`CC0 1.0`):** Public domain — powers post-match Football fixtures, clubs, and scores.
@@ -110,7 +110,7 @@ Unlike competitors paying seven-figure annual fees for live broadcast/stats feed
 
 ## Strategic Implications & Recommendations
 
-1. **Do NOT try to out-score FotMob or Cricbuzz in v1:** With open batch datasets, ArenaClub cannot beat incumbents on sub-second ball-by-ball latency. Win on **post-match victory-stat sharing, club pride, and Cricket + Football cross-sport identity**.
+1. **Do NOT try to out-score FotMob or Cricbuzz in v1:** With open batch datasets, ZingSquad cannot beat incumbents on sub-second ball-by-ball latency. Win on **post-match victory-stat sharing, club pride, and Cricket + Football cross-sport identity**.
 2. **Design around club admins and match-day rituals:** Reddit (`r/soccer`, `r/Cricket`) and Discord prove community depth relies on moderators and repeatable post-match threads. Make sharing a verified victory card take <10 seconds.
 3. **Skip Web3 and heavy commerce in v1:** Position explicitly as a clean, fast, ad-light community app with zero crypto wallet gates.
 4. **Preserve transparent attribution:** Build automatic source-license badges (`"Data: Cricsheet (ODC-BY)"`) into post cards so commercial compliance is enforced by architecture.

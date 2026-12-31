@@ -1,4 +1,4 @@
-"""Generates trademark-free Cricket + Football synthetic data for ArenaClub.
+"""Generates trademark-free Cricket + Football synthetic data for ZingSquad.
 
 Produces deterministic sample fan clubs, athletes, victory-stat posts, and
 interaction JSONL records compatible with ``recommendation_api.data_pipeline``.
@@ -149,7 +149,7 @@ def generate_victory_posts(num_posts: int = 24, seed: int = 42) -> list[dict[str
 
 
 def generate_events(num_users: int = 50, events_per_user: int = 12, seed: int = 42) -> list[dict[str, str]]:
-    """Creates deterministic synthetic ArenaClub fan-content interaction records.
+    """Creates deterministic synthetic ZingSquad fan-content interaction records.
 
     Output stays directly compatible with
     :func:`recommendation_api.data_pipeline.build_index_from_records`.
@@ -196,8 +196,8 @@ def _write_jsonl(rows: list[dict[str, Any]], output_path: Path) -> None:
 
 
 def main() -> int:
-    """CLI entrypoint writing synthetic ArenaClub JSONL datasets to disk."""
-    parser = argparse.ArgumentParser(description="Generate trademark-free Cricket + Football ArenaClub JSONL data.")
+    """CLI entrypoint writing synthetic ZingSquad JSONL datasets to disk."""
+    parser = argparse.ArgumentParser(description="Generate trademark-free Cricket + Football ZingSquad JSONL data.")
     parser.add_argument("--output", type=Path, default=Path("artifacts/synthetic_events.jsonl"))
     parser.add_argument("--posts-output", type=Path, default=None, help="Optional path for victory-stat posts JSONL.")
     parser.add_argument("--clubs-output", type=Path, default=None, help="Optional path for fan clubs JSON.")
@@ -209,18 +209,18 @@ def main() -> int:
 
     events = generate_events(num_users=args.users, events_per_user=args.events_per_user, seed=args.seed)
     _write_jsonl(events, args.output)
-    print(f"Wrote {len(events)} ArenaClub synthetic events to {args.output}")
+    print(f"Wrote {len(events)} ZingSquad synthetic events to {args.output}")
 
     if args.posts_output is not None:
         posts = generate_victory_posts(num_posts=args.posts, seed=args.seed)
         _write_jsonl(posts, args.posts_output)
-        print(f"Wrote {len(posts)} ArenaClub victory-stat posts to {args.posts_output}")
+        print(f"Wrote {len(posts)} ZingSquad victory-stat posts to {args.posts_output}")
 
     if args.clubs_output is not None:
         clubs = generate_clubs()
         args.clubs_output.parent.mkdir(parents=True, exist_ok=True)
         args.clubs_output.write_text(json.dumps(clubs, indent=2) + "\n", encoding="utf-8")
-        print(f"Wrote {len(clubs)} ArenaClub fan clubs to {args.clubs_output}")
+        print(f"Wrote {len(clubs)} ZingSquad fan clubs to {args.clubs_output}")
 
     return 0
 

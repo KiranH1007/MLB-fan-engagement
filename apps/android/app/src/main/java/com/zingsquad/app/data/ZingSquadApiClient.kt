@@ -1,6 +1,6 @@
-package com.arenaclub.app.data
+package com.zingsquad.app.data
 
-import com.arenaclub.app.BuildConfig
+import com.zingsquad.app.BuildConfig
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
@@ -84,15 +84,15 @@ private data class FollowClubPayload(
 )
 
 /**
- * Lightweight HTTP client for the ArenaClub FastAPI backend.
+ * Lightweight HTTP client for the ZingSquad FastAPI backend.
  *
  * Enforces 5s connect/read timeouts and a 1 MiB response ceiling so callers
  * never block indefinitely or exhaust heap on malformed responses.
  */
-object ArenaClubApiClient {
+object ZingSquadApiClient {
     private val gson = Gson()
     private val baseUrl: String
-        get() = BuildConfig.ARENA_CLUB_API_URL.trimEnd('/')
+        get() = BuildConfig.ZING_SQUAD_API_URL.trimEnd('/')
 
     suspend fun getClubs(sport: String? = null): Result<ClubListResponse> =
         request("GET", buildClubsPath(sport), null, ClubListResponse::class.java)
@@ -159,7 +159,7 @@ object ArenaClubApiClient {
 
             val code = connection.responseCode
             if (code !in 200..299) {
-                return@withContext Result.failure(IllegalStateException("ArenaClub API returned HTTP $code for $path"))
+                return@withContext Result.failure(IllegalStateException("ZingSquad API returned HTTP $code for $path"))
             }
 
             val body = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->

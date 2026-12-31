@@ -1,8 +1,8 @@
-# User Research: Plan & Synthesis Template — ArenaClub
+# User Research: Plan & Synthesis Template — ZingSquad
 
 **Status:** Discovery — Pre-Interview (`n = 0` interviews conducted yet)  
-**Product:** ArenaClub (consumer **Cricket + Football** fan-club & victory-stat sharing app)  
-**Research Question:** *How do Cricket and Football fans, fan-club admins, and sports creators currently celebrate victories, share stats, and stay connected around matches — where do existing apps break down — and what would make them adopt ArenaClub as a weekly habit?*  
+**Product:** ZingSquad (consumer **Cricket + Football** fan-club & victory-stat sharing app)  
+**Research Question:** *How do Cricket and Football fans, fan-club admins, and sports creators currently celebrate victories, share stats, and stay connected around matches — where do existing apps break down — and what would make them adopt ZingSquad as a weekly habit?*  
 **Date:** 2026-12-31
 
 > [!IMPORTANT]
@@ -43,7 +43,7 @@
 
 ### Section 4 — Trust, Value & Switching Cost (All Cohorts)
 10. *Have you ever tried Socios, Fanatics Live, OneFootball community features, or Clubhouse sports rooms? What made you stay or uninstall?*
-11. *ArenaClub v1 starts with post-match victory-stat cards and fan clubs — **not** sub-second live scores. Would that still earn a spot on your phone, or when would it feel incomplete?*
+11. *ZingSquad v1 starts with post-match victory-stat cards and fan clubs — **not** sub-second live scores. Would that still earn a spot on your phone, or when would it feel incomplete?*
 12. *What would make a new sports fan app feel instantly trustworthy — and what would make you mute or delete it in week 1 (ads, crypto tokens, betting promos, toxic replies, stale stats)?*
 
 ---
@@ -61,7 +61,7 @@
 
 ## Cross-Cohort Themes
 
-| Theme | Frequency | Representative Quote | Implication for ArenaClub v1 |
+| Theme | Frequency | Representative Quote | Implication for ZingSquad v1 |
 | --- | :---: | --- | --- |
 | Score → Share → Chat app-switching friction | `[NEED: data]` | — | — |
 | Victory-stat card pride & format preference | `[NEED: data]` | — | — |
@@ -78,7 +78,7 @@
 | --- | --- | --- | --- |
 | **H1** | Fans will open a separate community app *after* a match if sharing a clean victory-stat card takes <10 seconds and drives club reactions. | Users say screenshots from FotMob/Cricbuzz into WhatsApp already feel "good enough" and never install a third app. | Cohort A interviews + clickable prototype |
 | **H2** | Multi-sport fans prefer a **blended Cricket + Football home feed** over separate single-sport apps during overlapping calendars. | Dual-sport fans strictly mentally separate their cricket group from their football group and mute the other sport. | Cohort A feed-ranking card sort |
-| **H3** | Fan-club admins actively switch platforms to escape Discord clutter or unmoderated Reddit/X replies *if* ArenaClub gives them structured match posts + simple moderation. | Admins refuse to migrate active members away from WhatsApp/Discord regardless of features. | Cohort B interviews |
+| **H3** | Fan-club admins actively switch platforms to escape Discord clutter or unmoderated Reddit/X replies *if* ZingSquad gives them structured match posts + simple moderation. | Admins refuse to migrate active members away from WhatsApp/Discord regardless of features. | Cohort B interviews |
 | **H4** | Mainstream Cricket + Football fans reject crypto/fan-token mechanics (**Socios** style) and aggressive betting promos, viewing ad-light pride/stats UX as a trust differentiator. | Users say they primarily join new sports apps for financial rewards, fantasy winnings, or tokens. | Cohorts A & C interviews |
 | **H5** | Post-match verified open-data stats (**Cricsheet** / **OpenFootball**) satisfy v1 sharing needs without requiring expensive live ball-by-ball feeds on day 1. | >70% of interviewees abandon a post-match app if live minute-by-minute/ball-by-ball scores are absent. | Question #11 across all cohorts |
 
@@ -98,4 +98,4 @@
 
 1. Recruit **13–17 participants** across Cohorts A (6–8), B (4–5), and C (3–4) via `r/Cricket`, `r/soccer` (respecting community self-promo rules), university/local club WhatsApp/Discord groups, and cricket/football creator DMs.
 2. Run **25-minute recorded/noted structured interviews** using the 12-question script; log exact last-match apps, screenshot counts, and verbatim quotes.
-3. Update the synthesis tables above with honest confidence tags and resolve `[NEED: ...]` baselines in [`03-prd.md`](03-prd.md) before locking ArenaClub v1.1 scope.
+3. Update the synthesis tables above with honest confidence tags and resolve `[NEED: ...]` baselines in [`03-prd.md`](03-prd.md) before locking ZingSquad v1.1 scope.

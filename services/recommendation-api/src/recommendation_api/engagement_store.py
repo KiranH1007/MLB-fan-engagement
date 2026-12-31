@@ -1,4 +1,4 @@
-"""Bounded in-memory engagement store for ArenaClub comments, polls, and leaderboard XP."""
+"""Bounded in-memory engagement store for ZingSquad comments, polls, and leaderboard XP."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ COINS_VIEW_SQRT_WEIGHT = 10
 COINS_PER_POLL_VOTE = 10
 COINS_PER_COMMENT = 5
 
-# Keep legacy aliases pointing at the new Arena Coins constants.
+# Keep legacy aliases pointing at the new Zing Coins constants.
 XP_PER_POST = COINS_PER_POST
 XP_PER_LIKE_RECEIVED = COINS_PER_LIKE_RECEIVED
 XP_PER_POLL_VOTE = COINS_PER_POLL_VOTE
@@ -98,7 +98,7 @@ def _utc_now_iso() -> str:
 
 @dataclass(frozen=True)
 class ProfileWallet:
-    """Computed Arena Coins balance and reward breakdown for a fan profile."""
+    """Computed Zing Coins balance and reward breakdown for a fan profile."""
 
     user_id: str
     preferred_sport: SportType | None
@@ -293,7 +293,7 @@ class EngagementStore:
         author_posts: list[tuple[str, int]],
         durable_vote_counts: dict[str, int] | None = None,
     ) -> ProfileWallet:
-        """Computes anti-gaming Arena Coins wallet breakdown for ``user_id``.
+        """Computes anti-gaming Zing Coins wallet breakdown for ``user_id``.
 
         Args:
             user_id: Target fan identifier.
@@ -344,7 +344,7 @@ class EngagementStore:
         limit: int = 10,
         durable_vote_counts: dict[str, int] | None = None,
     ) -> list[LeaderboardEntry]:
-        """Builds a deterministic fan leaderboard ranked by live Arena Coins.
+        """Builds a deterministic fan leaderboard ranked by live Zing Coins.
 
         Args:
             post_stats_by_author: Mapping ``author_id -> (post_count, total_likes)``

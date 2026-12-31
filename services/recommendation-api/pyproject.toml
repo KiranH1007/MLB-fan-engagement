@@ -3,9 +3,9 @@ requires = ["setuptools>=75.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "arenaclub-api"
+name = "zingsquad-api"
 version = "1.0.0"
-description = "ArenaClub: multi-sport fan engagement, clubs, victory stats, and feed ranking API."
+description = "ZingSquad: multi-sport fan engagement, clubs, victory stats, and feed ranking API."
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [

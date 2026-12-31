@@ -1,4 +1,4 @@
-package com.arenaclub.app.ui.theme
+package com.zingsquad.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

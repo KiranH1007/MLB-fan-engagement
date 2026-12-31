@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "arena-club"
+rootProject.name = "zing-squad"
 include(":app")
  

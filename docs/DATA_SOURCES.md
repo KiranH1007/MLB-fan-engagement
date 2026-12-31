@@ -1,7 +1,7 @@
-# Data Sources & Open-Data Licensing Guide — ArenaClub
+# Data Sources & Open-Data Licensing Guide — ZingSquad
 
-**Product:** ArenaClub (consumer multi-sport fan engagement app — **Cricket + Football** launch)  
-**Scope:** Open datasets, commercial-use compliance, attribution obligations, and canonical schema mapping into ArenaClub's `clubs`, `athletes`, `posts`, and `interactions` models.  
+**Product:** ZingSquad (consumer multi-sport fan engagement app — **Cricket + Football** launch)  
+**Scope:** Open datasets, commercial-use compliance, attribution obligations, and canonical schema mapping into ZingSquad's `clubs`, `athletes`, `posts`, and `interactions` models.  
 **Last Verified:** 2026-12-31
 
 > [!IMPORTANT]
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-ArenaClub launches with **zero scraped proprietary feeds** and **strict license tagging per ingested record**. Two open ecosystems safely power post-match v1 victory stats, club rosters, and entity graphs:
+ZingSquad launches with **zero scraped proprietary feeds** and **strict license tagging per ingested record**. Two open ecosystems safely power post-match v1 victory stats, club rosters, and entity graphs:
 
 1. **Cricket:** **Cricsheet** (`ODC-BY` for JSON/YAML/CSV + registers; `CC BY 4.0` for XML) — commercial use allowed with attribution.
 2. **Football (Soccer):** **OpenFootball** (`football.db` / `football.json`, `CC0 1.0`) — public domain, commercial use allowed, no attribution legally required.
@@ -23,7 +23,7 @@ ArenaClub launches with **zero scraped proprietary feeds** and **strict license 
 
 ## 2. License Matrix (Commercial OK vs. Attribution vs. Restricted)
 
-| Source | Sport / Domain | Format(s) | Exact License | Commercial Use | Attribution Required | ArenaClub v1 Role |
+| Source | Sport / Domain | Format(s) | Exact License | Commercial Use | Attribution Required | ZingSquad v1 Role |
 | --- | --- | --- | --- | :---: | :---: | --- |
 | **OpenFootball** (`football.db` / `football.json`) | Football (EPL, EFL tiers, La Liga, Bundesliga, Serie A, Ligue 1, UCL, World Cup, Euro, Copa América) | JSON, `Football.TXT`, SQL | **CC0 1.0 Universal** (Public Domain) | **Yes** | No *(courtesy recommended)* | Primary post-match football fixtures, clubs, and final/halftime scores |
 | **Wikidata** *(structured data only)* | Multi-sport entity graph (clubs, athletes, venues, leagues, aliases) | JSON/RDF dumps, SPARQL | **CC0 1.0 Universal** (Public Domain) | **Yes** | No *(courtesy recommended)* | Entity resolution (`Q`-IDs), multilingual labels, league/club links |
@@ -40,7 +40,7 @@ ArenaClub launches with **zero scraped proprietary feeds** and **strict license 
 
 #### 2.1 Cricsheet (`cricsheet.org`)
 - **Permitted:** Copying, adapting, transforming, and building commercial products/services from the data.
-- **Required:** Credit **Cricsheet** publicly wherever match-derived stats appear (e.g., `"Data: Cricsheet (ODC-BY)"` on victory-stat cards or the app's Data Attribution screen), keep original license notices intact (`LICENSE.txt` inside downloaded archives), and do **not** imply Cricsheet endorses ArenaClub.
+- **Required:** Credit **Cricsheet** publicly wherever match-derived stats appear (e.g., `"Data: Cricsheet (ODC-BY)"` on victory-stat cards or the app's Data Attribution screen), keep original license notices intact (`LICENSE.txt` inside downloaded archives), and do **not** imply Cricsheet endorses ZingSquad.
 - **Schema caveat:** Cricsheet is **post-match / batch** data, not a sub-second live ball-by-ball streaming API.
 
 #### 2.2 OpenFootball (`football.db` / `football.json`)
@@ -55,7 +55,7 @@ ArenaClub launches with **zero scraped proprietary feeds** and **strict license 
 #### 2.4 StatsBomb Open Data (`hudl/open-data`)
 - **Non-commercial restriction:** The `LICENSE.pdf` public user agreement permits free public use for research, personal portfolios, education, and analytics exploration — **not** commercial products, paid scouting tools, or monetized redistribution.
 - **Attribution rule:** Public non-commercial analyses must state **Data Source: StatsBomb** and include StatsBomb's official logo where applicable (standard text citation accepted in strictly text-only academic papers).
-- **Upgrade path:** If ArenaClub later wants event-level football metrics (xG, passing networks, progressive carries) in production, it must sign a **commercial Hudl/StatsBomb enterprise license** or swap to another licensed commercial football feed.
+- **Upgrade path:** If ZingSquad later wants event-level football metrics (xG, passing networks, progressive carries) in production, it must sign a **commercial Hudl/StatsBomb enterprise license** or swap to another licensed commercial football feed.
 
 #### 2.5 ESPNcricinfo Caution
 - ESPNcricinfo explicitly protects live scorecards, editorial commentary, and *StatsGuru* compilations under copyright, database rights, and Terms of Service prohibiting automated scraping/harvesting for commercial or unauthorized redistribution.
@@ -66,7 +66,7 @@ Open factual match statistics (`CC0` / `ODC-BY`) **do not** grant rights to:
 - Official club crests, league logos, trophy marks, or kit designs (trademark law).
 - Athlete photographs, signatures, or commercial endorsement implications (publicity/image rights).
 
-In open-source repositories, tests, and demos, ArenaClub uses **trademark-free synthetic IDs and generic names** (e.g., `cricket_mumbai_strikers`, `football_london_reds`, `athlete_c01`, `athlete_f01`).
+In open-source repositories, tests, and demos, ZingSquad uses **trademark-free synthetic IDs and generic names** (e.g., `cricket_mumbai_strikers`, `football_london_reds`, `athlete_c01`, `athlete_f01`).
 
 ---
 
@@ -90,19 +90,19 @@ Root object keys: `name`, `matches[]`.
 
 ---
 
-## 4. Concrete Schema Mapping → ArenaClub Domain Models
+## 4. Concrete Schema Mapping → ZingSquad Domain Models
 
-ArenaClub unifies Cricket and Football into four core entities aligned with the `recommendation-api` consumer v1 domain model (`clubs`, `athletes`, `posts`, `interactions`).
+ZingSquad unifies Cricket and Football into four core entities aligned with the `recommendation-api` consumer v1 domain model (`clubs`, `athletes`, `posts`, `interactions`).
 
 ### 4.1 Entity Mapping Table
 
-| ArenaClub Field | Type / Constraint | Cricket Source (Cricsheet JSON) | Football Source (OpenFootball JSON) | Entity Enrichment (Wikidata CC0) |
+| ZingSquad Field | Type / Constraint | Cricket Source (Cricsheet JSON) | Football Source (OpenFootball JSON) | Entity Enrichment (Wikidata CC0) |
 | --- | --- | --- | --- | --- |
 | **`clubs.club_id`** | `str` (slug, stable) | `"cricket_" + slug(info.teams[i])` | `"football_" + slug(team1\|team2)` | Optional canonical map via `Q`-ID |
 | **`clubs.sport`** | `"cricket" \| "football"` | `"cricket"` | `"football"` | Sport claim (`P641`) |
 | **`clubs.name`** | `str` | `info.teams[i]` | `team1` / `team2` | Multilingual `labels` / `aliases` |
 | **`clubs.external_refs`** | `dict[str, str]` | `{"cricsheet_team": name}` | `{"openfootball_team": name}` | `{"wikidata_qid": "Q..."}` |
-| **`clubs.follower_count`** | `int >= 0` | First-party ArenaClub state | First-party ArenaClub state | — |
+| **`clubs.follower_count`** | `int >= 0` | First-party ZingSquad state | First-party ZingSquad state | — |
 | **`clubs.source_license`** | `str` | `"ODC-BY"` | `"CC0-1.0"` | `"CC0-1.0"` |
 | **`athletes.athlete_id`** | `str` | `"cricsheet_" + info.registry.people[name]` | `[NEED: player-level CC0 source]` *(StatsBomb restricted; use synthetic IDs in v1)* | `{"wikidata_qid": "Q..."}` *(roster/bio facts only)* |
 | **`athletes.sport`** | `"cricket" \| "football"` | `"cricket"` | `"football"` | `P641` |
@@ -117,8 +117,8 @@ ArenaClub unifies Cricket and Football into four core entities aligned with the 
 | **`posts.stats`** | `dict[str, str\|int\|float]` *(≤10 scalar entries)* | `match_type`, `winner`, `margin_runs`/`margin_wickets`, `total_runs`, `wickets_lost`, `overs_played`, `top_batter_runs`, `venue` | `competition`, `round`, `match_date`, `home_goals`, `away_goals`, `ht_home_goals`, `ht_away_goals`, `goal_diff`, `result` | — |
 | **`posts.tags`** | `list[str]` | `[sport, match_type, event_slug, venue_slug]` | `[sport, competition_slug, round_slug, "victory_stat"]` | — |
 | **`posts.attribution`** | `str \| null` | `"Data: Cricsheet (ODC-BY)"` *(mandatory)* | `"Data: OpenFootball (CC0 1.0)"` *(optional courtesy)* | `"Entity refs: Wikidata (CC0 1.0)"` *(optional)* |
-| **`posts.like_count`** | `int >= 0` | First-party ArenaClub state | First-party ArenaClub state | — |
-| **`interactions.user_id`** | `str` | First-party ArenaClub fan ID | First-party ArenaClub fan ID | — |
+| **`posts.like_count`** | `int >= 0` | First-party ZingSquad state | First-party ZingSquad state | — |
+| **`interactions.user_id`** | `str` | First-party ZingSquad fan ID | First-party ZingSquad fan ID | — |
 | **`interactions.target_id`** | `str` | `post_id` / `club_id` / `athlete_id` | `post_id` / `club_id` / `athlete_id` | — |
 | **`interactions.interaction_type`** | `enum` | `view \| like \| share \| follow_club \| follow_athlete` | `view \| like \| share \| follow_club \| follow_athlete` | — |
 | **`interactions.sport`** | `"cricket" \| "football"` | `"cricket"` | `"football"` | — |
@@ -178,14 +178,14 @@ ArenaClub unifies Cricket and Football into four core entities aligned with the 
 }
 ```
 
-*Note: All club names above are trademark-free illustrative placeholders matching ArenaClub's synthetic demo convention. Production stats pipelines must preserve `attribution` whenever `source_license` is `ODC-BY` or `CC BY 4.0`.*
+*Note: All club names above are trademark-free illustrative placeholders matching ZingSquad's synthetic demo convention. Production stats pipelines must preserve `attribution` whenever `source_license` is `ODC-BY` or `CC BY 4.0`.*
 
 ---
 
 ## 5. Ingestion Guardrails & Operational Rules
 
 1. **No live scraping:** Ingestion accepts only pinned archive downloads (Cricsheet zip, OpenFootball GitHub release/commit SHA, Wikidata dump subset) or explicitly licensed commercial APIs.
-2. **Bounded memory & batching:** Process Cricsheet match JSON files as a stream (one match file in memory at a time); cap HTTP client timeouts (≤30s) and ArenaClub API `stats` payloads at **≤10 scalar entries** per post.
+2. **Bounded memory & batching:** Process Cricsheet match JSON files as a stream (one match file in memory at a time); cap HTTP client timeouts (≤30s) and ZingSquad API `stats` payloads at **≤10 scalar entries** per post.
 3. **Immutable provenance tag:** Every automated post persists `source_id`, `source_license`, and `attribution` so UI clients always render required ODC-BY / CC BY 4.0 notices automatically.
 4. **Reproducible snapshots:** Record archive SHA-256 checksum and dataset `meta.data_version` / commit SHA in ETL logs.
 

@@ -1,4 +1,4 @@
-"""Unit and ASGI contract tests for ArenaClub clubs, posts, follows, and feed."""
+"""Unit and ASGI contract tests for ZingSquad clubs, posts, follows, and feed."""
 
 from __future__ import annotations
 
@@ -94,8 +94,8 @@ class TestClubStoreBounds(unittest.TestCase):
         self.assertEqual(count3, base + 2)
 
 
-class TestArenaClubApi(unittest.TestCase):
-    """Tests ArenaClub REST endpoints via in-memory ASGI requests."""
+class TestZingSquadApi(unittest.TestCase):
+    """Tests ZingSquad REST endpoints via in-memory ASGI requests."""
 
     def test_clubs_posts_likes_follows_and_personalized_feed(self) -> None:
         app = create_app(Settings(allow_sample_data=True))
@@ -321,7 +321,7 @@ class TestArenaClubApi(unittest.TestCase):
                 st, ctype, html = await fetch_raw("/app", "text/html")
                 self.assertEqual(st, 200)
                 self.assertIn("text/html", ctype)
-                self.assertIn("ArenaClub", html)
+                self.assertIn("ZingSquad", html)
 
                 st, ctype, html = await fetch_raw("/", "text/html,application/xhtml+xml")
                 self.assertEqual(st, 200)
@@ -408,7 +408,7 @@ class TestArenaClubApi(unittest.TestCase):
                 self.assertTrue(v2["already_voted"])
                 self.assertEqual(v2["xp_awarded"], 0)
 
-                # Leaderboard reflects live Arena Coins (5 seeded comment + 20 post + 5 comment + 10 vote = 40)
+                # Leaderboard reflects live Zing Coins (5 seeded comment + 20 post + 5 comment + 10 vote = 40)
                 st, lb, _ = await _asgi_request(app, "GET", "/v1/leaderboard", "sport=cricket&limit=10")
                 self.assertEqual(st, 200)
                 entry = next(e for e in lb["entries"] if e["user_id"] == "fan_cricket")
@@ -430,7 +430,7 @@ class TestArenaClubApi(unittest.TestCase):
                     self.assertEqual(st, 200)
                 self.assertEqual(vres["unique_views"], 4)
 
-                # Profile wallet includes sqrt(4)*10 = 20 view coins -> total 60 Arena Coins
+                # Profile wallet includes sqrt(4)*10 = 20 view coins -> total 60 Zing Coins
                 st, wallet, _ = await _asgi_request(app, "GET", "/v1/profile/fan_cricket")
                 self.assertEqual(st, 200)
                 self.assertEqual(wallet["unique_views_received"], 4)
@@ -439,7 +439,7 @@ class TestArenaClubApi(unittest.TestCase):
                 self.assertEqual(wallet["next_reward_name"], "Digital Club Crest")
                 self.assertEqual(len(wallet["tiers"]), 3)
 
-                # Fixture metadata, closed-poll 409 lock, and 24h TTL purge preserving Arena Coins
+                # Fixture metadata, closed-poll 409 lock, and 24h TTL purge preserving Zing Coins
                 st, all_polls, _ = await _asgi_request(app, "GET", "/v1/polls")
                 self.assertEqual(st, 200)
                 ended_poll = next(p for p in all_polls["polls"] if p["poll_id"] == "poll_football_motm")

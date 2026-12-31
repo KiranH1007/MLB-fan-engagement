@@ -1,4 +1,4 @@
-"""FastAPI HTTP entrypoint for the ArenaClub multi-sport fan engagement API."""
+"""FastAPI HTTP entrypoint for the ZingSquad multi-sport fan engagement API."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from .engagement_store import (
     build_default_engagement_store,
 )
 from .poll_store import COINS_PER_POLL_VOTE, MatchPollSnapshot, SqlitePollStore
-from .web_ui import ARENACLUB_HTML
+from .web_ui import ZINGSQUAD_HTML
 from .config import Settings
 from .models import (
     ClubListResponse,
@@ -278,7 +278,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sport: SportType | None = Query(default=None),
         user_id: str | None = Query(default=None, min_length=1, max_length=128),
     ) -> ClubListResponse:
-        """Lists ArenaClub fan clubs filtered by explicit sport or user preference."""
+        """Lists ZingSquad fan clubs filtered by explicit sport or user preference."""
         store = _get_club_store(request)
         effective_sport = sport
         if effective_sport is None and user_id:
@@ -439,7 +439,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         user_id: str = Query(..., min_length=1, max_length=128),
         limit: int = Query(default=20, ge=1, le=50),
     ) -> FeedResponse:
-        """Returns a deterministic personalized ArenaClub home feed.
+        """Returns a deterministic personalized ZingSquad home feed.
 
         Blends followed clubs, associated/indexed athletes, engagement likes,
         and recency, falling back to popular/recent posts for new fans.
@@ -525,7 +525,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/polls/cleanup", response_model=PollCleanupResponse, tags=["engagement"])
     def cleanup_expired_polls(request: Request) -> PollCleanupResponse:
-        """Purges raw per-voter rows 24h after match end while keeping summaries and Arena Coins."""
+        """Purges raw per-voter rows 24h after match end while keeping summaries and Zing Coins."""
         polls_purged, vote_rows_deleted = _get_poll_store(request).purge_expired_votes()
         return PollCleanupResponse(polls_purged=polls_purged, vote_rows_deleted=vote_rows_deleted)
 
@@ -554,7 +554,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sport: SportType | None = Query(default=None),
         limit: int = Query(default=10, ge=1, le=50),
     ) -> LeaderboardResponse:
-        """Returns Top Fans ranked by live Arena Coins and streak."""
+        """Returns Top Fans ranked by live Zing Coins and streak."""
         post_stats = _get_club_store(request).post_stats_by_author(sport=sport)
         vote_counts = _get_poll_store(request).user_vote_counts()
         rows = _get_engagement_store(request).build_leaderboard(
@@ -578,7 +578,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/posts/{post_id}/view", response_model=ViewPostResponse, tags=["engagement"])
     def record_post_view(request: Request, post_id: str, payload: ViewPostRequest) -> ViewPostResponse:
-        """Records a deduplicated non-author view feeding the Arena Coins sqrt curve."""
+        """Records a deduplicated non-author view feeding the Zing Coins sqrt curve."""
         author_id = _get_club_store(request).get_post_author(post_id)
         if author_id is None:
             raise HTTPException(status_code=404, detail=f"Post not found: {post_id}")
@@ -589,7 +589,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/v1/profile/{user_id}", response_model=ProfileWalletResponse, tags=["engagement"])
     def get_profile_wallet(request: Request, user_id: str) -> ProfileWalletResponse:
-        """Returns the fan's Arena Coins balance, earning breakdown, and merch reward tiers."""
+        """Returns the fan's Zing Coins balance, earning breakdown, and merch reward tiers."""
         resolved_user = user_id.strip()
         if not resolved_user:
             raise HTTPException(status_code=400, detail="user_id must not be blank.")
@@ -628,7 +628,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/brand/logo.jpg", include_in_schema=False)
     def brand_logo() -> FileResponse:
-        """Serves the ArenaClub logo mark for the web preview navbar."""
+        """Serves the ZingSquad logo mark for the web preview navbar."""
         logo_path = Path(__file__).resolve().parents[4] / "docs" / "assets" / "app-icon.jpg"
         if not logo_path.exists():
             raise HTTPException(status_code=404, detail="Logo asset not found.")
@@ -636,8 +636,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/app", response_class=HTMLResponse, include_in_schema=False)
     def web_app() -> HTMLResponse:
-        """Serves the interactive ArenaClub web preview UI."""
-        return HTMLResponse(content=ARENACLUB_HTML)
+        """Serves the interactive ZingSquad web preview UI."""
+        return HTMLResponse(content=ZINGSQUAD_HTML)
 
     @app.get("/", include_in_schema=False)
     def root(
@@ -646,10 +646,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         userid: str | None = Query(default=None, min_length=1, max_length=128),
         limit: int = Query(default=cfg.default_limit, ge=1, le=cfg.max_limit),
     ):
-        """Serves the ArenaClub web UI for browsers, or legacy recommendations JSON for API callers."""
+        """Serves the ZingSquad web UI for browsers, or legacy recommendations JSON for API callers."""
         accept = request.headers.get("accept", "")
         if not user_id and not userid and "text/html" in accept:
-            return HTMLResponse(content=ARENACLUB_HTML)
+            return HTMLResponse(content=ZINGSQUAD_HTML)
         return get_recommendations(request=request, user_id=user_id, userid=userid, limit=limit)
 
     return app

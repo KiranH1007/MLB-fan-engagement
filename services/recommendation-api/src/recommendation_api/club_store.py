@@ -1,4 +1,4 @@
-"""Bounded, thread-safe in-memory store for ArenaClub fan clubs and victory-stat posts."""
+"""Bounded, thread-safe in-memory store for ZingSquad fan clubs and victory-stat posts."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ _LIKES_SCORE_CAP = 100
 
 @dataclass(frozen=True)
 class ClubRecord:
-    """Immutable metadata for an ArenaClub fan club.
+    """Immutable metadata for an ZingSquad fan club.
 
     Attributes:
         club_id: Stable slug identifier (e.g. ``cricket_mumbai_strikers``).
@@ -538,7 +538,7 @@ def build_default_club_store(
     max_users: int = DEFAULT_MAX_USERS,
     max_follows_per_user: int = DEFAULT_MAX_FOLLOWS_PER_USER,
 ) -> ClubStore:
-    """Constructs a seeded trademark-free Cricket + Football ArenaClub store.
+    """Constructs a seeded trademark-free Cricket + Football ZingSquad store.
 
     Args:
         max_posts: FIFO eviction cap for stored posts.

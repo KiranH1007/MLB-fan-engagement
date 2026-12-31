@@ -1,4 +1,4 @@
-package com.arenaclub.app.ui
+package com.zingsquad.app.ui
 
 import android.content.Intent
 import android.widget.Toast
@@ -54,12 +54,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.arenaclub.app.R
-import com.arenaclub.app.data.ArenaClubApiClient
-import com.arenaclub.app.data.ClubSummary
-import com.arenaclub.app.data.CreatePostPayload
-import com.arenaclub.app.data.FeedItemDto
-import com.arenaclub.app.data.PostDto
+import com.zingsquad.app.R
+import com.zingsquad.app.data.ZingSquadApiClient
+import com.zingsquad.app.data.ClubSummary
+import com.zingsquad.app.data.CreatePostPayload
+import com.zingsquad.app.data.FeedItemDto
+import com.zingsquad.app.data.PostDto
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
@@ -105,18 +105,18 @@ fun MainScreen(navController: NavController) {
 
     suspend fun refreshFeed() {
         if (userId.isBlank()) {
-            error = "Please sign in to view your ArenaClub feed."
+            error = "Please sign in to view your ZingSquad feed."
             isLoading = false
             return
         }
         error = null
-        val feedResult = ArenaClubApiClient.getFeed(userId = userId, limit = 20)
-        val clubsResult = ArenaClubApiClient.getClubs()
+        val feedResult = ZingSquadApiClient.getFeed(userId = userId, limit = 20)
+        val clubsResult = ZingSquadApiClient.getClubs()
         feedResult.onSuccess { response ->
             feedItems = response.items
             feedSource = response.source
         }.onFailure { err ->
-            error = err.message ?: "Could not load ArenaClub feed."
+            error = err.message ?: "Could not load ZingSquad feed."
         }
         clubsResult.onSuccess { response ->
             clubs = response.clubs
@@ -155,7 +155,7 @@ fun MainScreen(navController: NavController) {
             item {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = if (feedSource == "personalized") "Your ArenaClub Feed" else "Trending Match Moments",
+                        text = if (feedSource == "personalized") "Your ZingSquad Feed" else "Trending Match Moments",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -197,7 +197,7 @@ fun MainScreen(navController: NavController) {
                         badge = item.reason.replace('_', ' '),
                         onLike = {
                             scope.launch {
-                                ArenaClubApiClient.likePost(item.post.postId)
+                                ZingSquadApiClient.likePost(item.post.postId)
                                     .onSuccess { updated ->
                                         feedItems = feedItems.map { current ->
                                             if (current.post.postId == updated.postId) {
@@ -238,7 +238,7 @@ fun MainScreen(navController: NavController) {
                         stats = stats,
                         tags = listOf(club.sport, club.clubId)
                     )
-                    ArenaClubApiClient.createPost(payload)
+                    ZingSquadApiClient.createPost(payload)
                         .onSuccess {
                             showAddPostDialog = false
                             Toast.makeText(context, "Victory stat posted!", Toast.LENGTH_SHORT).show()
@@ -265,7 +265,7 @@ fun HomeAppBar(navController: NavController, username: String) {
     TopAppBar(
         title = {
             Text(
-                text = "ArenaClub",
+                text = "ZingSquad",
                 fontWeight = FontWeight.Bold
             )
         },
@@ -392,11 +392,11 @@ fun ClubsScreen(navController: NavController) {
     LaunchedEffect(selectedSport) {
         isLoading = true
         error = null
-        ArenaClubApiClient.getClubs(sport = selectedSport)
+        ZingSquadApiClient.getClubs(sport = selectedSport)
             .onSuccess { response -> clubs = response.clubs }
             .onFailure { err -> error = err.message ?: "Failed to load clubs." }
         if (userId.isNotBlank()) {
-            ArenaClubApiClient.getFeed(userId = userId, limit = 1)
+            ZingSquadApiClient.getFeed(userId = userId, limit = 1)
                 .onSuccess { response -> followedIds = response.followedClubIds.toSet() }
         }
         isLoading = false
@@ -464,7 +464,7 @@ fun ClubsScreen(navController: NavController) {
                                         OutlinedButton(onClick = {
                                             if (userId.isBlank()) return@OutlinedButton
                                             scope.launch {
-                                                ArenaClubApiClient.unfollowClub(club.clubId, userId)
+                                                ZingSquadApiClient.unfollowClub(club.clubId, userId)
                                                     .onSuccess { res ->
                                                         followedIds = res.followedClubIds.toSet()
                                                         clubs = clubs.map { existing ->
@@ -488,7 +488,7 @@ fun ClubsScreen(navController: NavController) {
                                                 return@Button
                                             }
                                             scope.launch {
-                                                ArenaClubApiClient.followClub(club.clubId, userId)
+                                                ZingSquadApiClient.followClub(club.clubId, userId)
                                                     .onSuccess { res ->
                                                         followedIds = res.followedClubIds.toSet()
                                                         clubs = clubs.map { existing ->
@@ -684,7 +684,7 @@ fun PostCard(post: PostDto, badge: String, onLike: () -> Unit) {
                     IconButton(onClick = {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "ArenaClub · ${post.headline}")
+                            putExtra(Intent.EXTRA_TEXT, "ZingSquad · ${post.headline}")
                         }
                         context.startActivity(Intent.createChooser(shareIntent, "Share Victory Stat"))
                     }) {
