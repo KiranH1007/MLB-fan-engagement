@@ -94,7 +94,7 @@ docker compose up --build
 
 ### API Surface
 
-> **Branch status:** Core health, recommendation, and legacy compatibility routes are active in this branch's backend. The v1 fan-club, victory-stat post, like, follow, and home-feed routes below are implemented on the sibling branch `feat/arenaclub-core-api` and become active once merged.
+All core health, recommendation, fan-club, victory-stat post, like, follow, and personalized feed routes are active on this branch.
 
 | Method | Path | Purpose | Status |
 | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ All settings use the `REC_API_` prefix (see [`config.py`](services/recommendatio
 ## Sports Data Strategy (Cricket & Football First)
 
 - **Local dev and CI:** Deterministic, trademark-free synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py) (zero proprietary logos, scraped feeds, or real-player impersonation).
-- **Open-data roadmap:** Cricket and Football ingestion targets license-verified open sources — **Cricsheet**, **OpenFootball**, **StatsBomb Open Data** (attribution required), and **Wikidata** (CC0). Exact license matrices and schema mappings are tracked in `docs/DATA_SOURCES.md` on the sibling branch `docs/arenaclub-data-and-market`.
+- **Open-data roadmap:** Cricket and Football ingestion targets license-verified open sources — **Cricsheet** (`ODC-BY` / `CC BY 4.0`), **OpenFootball** (`CC0 1.0`), and **Wikidata** (`CC0 1.0`). **StatsBomb Open Data** is non-commercial only without a paid license and is excluded from commercial builds. See [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for exact license matrices and schema mappings.
 - **Excluded sources:** Scraped commercial scoreboards (e.g., proprietary match pages without redistribution rights) and non-commercial research datasets are intentionally excluded.
 
 ---

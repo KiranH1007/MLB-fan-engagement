@@ -28,7 +28,7 @@
 | 1.3 | Quantified negative impact | ⚠️ | Behavioral pain is clear, but time wasted or drop-off rates on competing apps are not yet quantified. |
 | 1.4 | Persona distinguishes end-user fans vs. club admins | ⚠️ | Both are named in Section 2; user stories emphasize fans more heavily than club-admin workflows (e.g., pinning/moderating posts). |
 | 1.5 | Urgency / why now | ⚠️ | Explains why Cricket + Football are strong launch sports, but lacks a crisp timing trigger (e.g., upcoming tournament calendar). |
-| 1.6 | Existing alternatives evaluated | ⚠️ | Summarizes live-score apps, social feeds, and chat servers qualitatively; detailed competitor matrix lives on sibling branch `docs/arenaclub-data-and-market`. |
+| 1.6 | Existing alternatives evaluated | ✅ | Summarizes live-score apps, social feeds, and chat servers alongside the full competitor matrix in [`01-market-research.md`](01-market-research.md). |
 | 1.7 | Moat defined | ✅ | Club-level social graph, persistent structured victory-stat posts, and license-clean multi-sport ingestion. |
 | 1.8 | Differentiated from generic social apps / chatbots | ✅ | Deterministic club feed + structured stats, zero doom-scroll or per-refresh LLM cost. |
 | 1.9 | Validated demand signal (waitlist, pilot clubs, quotes) | ❌ | Pre-validation; no confirmed pilot fan clubs or waitlist commitments yet. |

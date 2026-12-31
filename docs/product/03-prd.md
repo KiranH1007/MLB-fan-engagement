@@ -19,7 +19,7 @@ We believe giving **Cricket and Football fans** a dedicated mobile-first fan-clu
   - *Live-score apps* excel at ball-by-ball or minute-by-minute numbers but lack persistent fan clubs, personal athlete follows, and fan-generated victory-stat sharing.
   - *General social feeds* bury match moments beneath algorithmic rage-bait, unrelated content, and unverified screenshots.
   - *Chat servers and forums* turn big wins into fast-scrolling message walls where structured stats and standout moments disappear within minutes.
-- **Evidence status:** `[NEED: 12–15 primary interviews with Cricket and Football fans and club admins — see 02-user-research.md update on sibling branch docs/arenaclub-data-and-market]`.
+- **Evidence status:** `[NEED: 12–15 primary interviews with Cricket and Football fans and club admins — see 02-user-research.md]`.
 - **Cost of inaction:** Fans default to scattered group chats during live matches; clubs lose a lasting record of community wins, rivalries, and top moments between fixtures.
 
 ---
@@ -92,7 +92,7 @@ Android Client (apps/android) renders club moments, victory cards, and reactions
 | 14 | Duplicate interaction rows in ETL JSONL input, or malformed JSON index at startup | ETL deduplicates cleanly via sets; malformed index fails fast with `ValueError` so corrupt data is never served. |
 | 15 | `GET /healthz`, `GET /readyz`, and legacy `GET /?userid=demo_user&limit=1` | `/healthz` returns `200 OK`; `/readyz` returns `503` until index is loaded; legacy `/` returns backward-compatible payload. |
 
-*(Data license note: Synthetic, trademark-free fixtures power local dev and CI via `scripts/generate_sample_data.py`. Real Cricket/Football event schemas — Cricsheet, OpenFootball, StatsBomb Open Data, Wikidata — and their commercial attribution rules are documented in `docs/DATA_SOURCES.md` on the sibling branch `docs/arenaclub-data-and-market`.)*
+*(Data license note: Synthetic, trademark-free fixtures power local dev and CI via `scripts/generate_sample_data.py`. Real Cricket/Football event schemas — Cricsheet, OpenFootball, Wikidata — and the restriction on StatsBomb Open Data for commercial use are documented in [`../DATA_SOURCES.md`](../DATA_SOURCES.md).)*
 
 ---
 

@@ -70,7 +70,7 @@ flowchart LR
     API --> FAN
 ```
 
-*Note on data sources:* Open-data adapters are planned behind the streaming ETL interface. Exact license terms, commercial-use rules, and field mappings are tracked in `docs/DATA_SOURCES.md` on the sibling branch `docs/arenaclub-data-and-market`. Local development and CI exclusively use synthetic, trademark-free events from `scripts/generate_sample_data.py`.
+*Note on data sources:* Open-data adapters are planned behind the streaming ETL interface. Exact license terms, commercial-use rules, and field mappings live in [`docs/DATA_SOURCES.md`](DATA_SOURCES.md). Local development and CI exclusively use synthetic, trademark-free events from `scripts/generate_sample_data.py`.
 
 ---
 
@@ -128,12 +128,12 @@ sequenceDiagram
 | `GET /v1/recommendations` | Personalized recommendations (`user_id` or legacy `userid`, `limit <= 50`) | Active on current branch |
 | `POST /v1/recommendations` | JSON body recommendation lookup | Active on current branch |
 | `GET /` | Backward-compatible route for legacy callers | Active on current branch |
-| `GET /v1/clubs` | List Cricket/Football fan clubs with optional `sport` filter | On sibling branch `feat/arenaclub-core-api` |
-| `GET /v1/clubs/{club_id}/posts` | Club victory-stat feed (`limit <= 50`, newest first) | On sibling branch `feat/arenaclub-core-api` |
-| `POST /v1/posts` | Share victory-stat post (bounded stats dict, 5,000-post FIFO cap) | On sibling branch `feat/arenaclub-core-api` |
-| `POST /v1/posts/{post_id}/like` | Increment post likes (`404` if missing) | On sibling branch `feat/arenaclub-core-api` |
-| `POST /v1/clubs/{club_id}/follow` | Follow club to personalize home feed immediately | On sibling branch `feat/arenaclub-core-api` |
-| `GET /v1/feed` | Personalized ArenaClub home feed blending follows, recency, and fallback | On sibling branch `feat/arenaclub-core-api` |
+| `GET /v1/clubs` | List Cricket/Football fan clubs with optional `sport` filter | Active |
+| `GET /v1/clubs/{club_id}/posts` | Club victory-stat feed (`limit <= 50`, newest first) | Active |
+| `POST /v1/posts` | Share victory-stat post (`201`, bounded stats dict, 5,000-post FIFO cap) | Active |
+| `POST /v1/posts/{post_id}/like` | Increment post likes (`404` if missing) | Active |
+| `POST /v1/clubs/{club_id}/follow` | Follow club to personalize home feed immediately | Active |
+| `GET /v1/feed` | Personalized ArenaClub home feed blending follows, recency, and fallback | Active |
 
 ---
 
