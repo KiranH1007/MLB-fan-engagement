@@ -1,4 +1,4 @@
-"""PulseFeed real-time personalization and feed ranking API."""
+"""ArenaClub multi-sport fan engagement and feed ranking API."""
 
 __all__ = ["__version__"]
 __version__ = "1.0.0"

@@ -132,6 +132,17 @@ class RecommenderService:
         """Returns the number of fallback popular items."""
         return len(self._index.popular_content)
 
+    def followed_players(self, user_id: str) -> tuple[str, ...]:
+        """Returns indexed athlete/player IDs followed by ``user_id``.
+
+        Args:
+            user_id: Non-empty fan identifier.
+
+        Returns:
+            Tuple of followed player/athlete IDs (empty if user is unknown).
+        """
+        return self._index.user_players.get(user_id.strip(), ())
+
     def _compute_recommendations(self, user_id: str, limit: int) -> tuple[tuple[str, ...], str]:
         """Computes deterministically ranked content IDs for a user.
 

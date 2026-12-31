@@ -21,11 +21,14 @@ class Settings(BaseSettings):
         max_limit: Upper bound for requested recommendation count.
         request_timeout_seconds: Soft timeout budget enforced on upstream I/O.
         cors_origins: Comma-separated allowed CORS origins.
+        max_posts: FIFO eviction cap for in-memory ArenaClub victory-stat posts.
+        max_users_follows: LRU eviction cap for tracked user follow sets.
+        max_follows_per_user: Maximum clubs a single fan may follow.
     """
 
     model_config = SettingsConfigDict(env_prefix="REC_API_", case_sensitive=False)
 
-    app_name: str = "PulseFeed Ranking API"
+    app_name: str = "ArenaClub Fan Engagement API"
     environment: str = "prod"
     index_path: Path | None = None
     allow_sample_data: bool = True
@@ -33,3 +36,6 @@ class Settings(BaseSettings):
     max_limit: int = Field(default=50, ge=1, le=100)
     request_timeout_seconds: float = Field(default=5.0, gt=0.1, le=30.0)
     cors_origins: str = ""
+    max_posts: int = Field(default=5000, ge=1, le=50000)
+    max_users_follows: int = Field(default=5000, ge=1, le=50000)
+    max_follows_per_user: int = Field(default=100, ge=1, le=500)

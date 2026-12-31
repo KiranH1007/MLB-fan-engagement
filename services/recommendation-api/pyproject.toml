@@ -3,9 +3,9 @@ requires = ["setuptools>=75.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mlb-fan-connect-recommendation-api"
+name = "arenaclub-api"
 version = "1.0.0"
-description = "PulseFeed: real-time personalization and feed ranking API."
+description = "ArenaClub: multi-sport fan engagement, clubs, victory stats, and feed ranking API."
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
