@@ -1,4 +1,4 @@
-"""FastAPI HTTP entrypoint for the PulseFeed real-time feed ranking API."""
+"""FastAPI HTTP entrypoint for the ArenaClub multi-sport fan engagement API."""
 
 from __future__ import annotations
 
@@ -11,8 +11,24 @@ from typing import AsyncIterator
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from .club_store import ClubStore, PostSnapshot, build_default_club_store
 from .config import Settings
-from .models import HealthResponse, RecommendationRequest, RecommendationResponse
+from .models import (
+    ClubListResponse,
+    ClubPostsResponse,
+    ClubSummary,
+    FeedItem,
+    FeedResponse,
+    FollowClubRequest,
+    FollowClubResponse,
+    HealthResponse,
+    LikeResponse,
+    PostCreateRequest,
+    PostResponse,
+    RecommendationRequest,
+    RecommendationResponse,
+    SportType,
+)
 from .recommender import RecommenderService, build_sample_index, load_index_from_json
 
 logger = logging.getLogger(__name__)
@@ -44,6 +60,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = cfg
         app.state.recommender = _load_service(cfg)
+        app.state.club_store = build_default_club_store(
+            max_posts=cfg.max_posts,
+            max_users=cfg.max_users_follows,
+            max_follows_per_user=cfg.max_follows_per_user,
+        )
         yield
 
     app = FastAPI(
@@ -88,6 +109,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if service is None:
             raise HTTPException(status_code=503, detail="Recommendation index not ready.")
         return service
+
+    def _get_club_store(request: Request) -> ClubStore:
+        store: ClubStore | None = getattr(request.app.state, "club_store", None)
+        if store is None:
+            raise HTTPException(status_code=503, detail="Club store not ready.")
+        return store
+
+    def _serialize_post(post: PostSnapshot) -> PostResponse:
+        return PostResponse(
+            post_id=post.post_id,
+            author_id=post.author_id,
+            club_id=post.club_id,
+            sport=post.sport,
+            headline=post.headline,
+            stats=post.stats,
+            tags=list(post.tags),
+            likes=post.likes,
+            created_at=post.created_at,
+        )
 
     @app.get("/healthz", response_model=HealthResponse, tags=["ops"])
     def healthz() -> HealthResponse:
@@ -159,6 +199,189 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         service = _get_recommender(request)
         items, source = service.recommend(payload.user_id, limit=bounded_limit)
         return RecommendationResponse(user_id=payload.user_id, recommendations=items, source=source)
+
+    @app.get("/v1/clubs", response_model=ClubListResponse, tags=["clubs"])
+    def list_clubs(
+        request: Request,
+        sport: SportType | None = Query(default=None),
+    ) -> ClubListResponse:
+        """Lists ArenaClub fan clubs with live follower and post counts.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            sport: Optional sport filter (``cricket`` or ``football``).
+
+        Returns:
+            Club list ordered by follower count descending.
+        """
+        store = _get_club_store(request)
+        snapshots = store.list_clubs(sport=sport)
+        clubs = [
+            ClubSummary(
+                club_id=c.club_id,
+                name=c.name,
+                sport=c.sport,
+                city=c.city,
+                tagline=c.tagline,
+                athlete_ids=list(c.athlete_ids),
+                follower_count=c.follower_count,
+                post_count=c.post_count,
+            )
+            for c in snapshots
+        ]
+        return ClubListResponse(clubs=clubs, total=len(clubs), sport_filter=sport)
+
+    @app.get("/v1/clubs/{club_id}/posts", response_model=ClubPostsResponse, tags=["clubs"])
+    def list_club_posts(
+        request: Request,
+        club_id: str,
+        limit: int = Query(default=20, ge=1, le=50),
+    ) -> ClubPostsResponse:
+        """Lists victory-stat posts for a club ordered newest first.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            club_id: Target fan club identifier.
+            limit: Maximum number of posts to return (``1..50``).
+
+        Returns:
+            Club post listing payload.
+
+        Raises:
+            HTTPException: 404 if ``club_id`` does not exist.
+        """
+        store = _get_club_store(request)
+        try:
+            snapshots = store.list_club_posts(club_id, limit=limit)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Club not found: {club_id}") from exc
+        posts = [_serialize_post(p) for p in snapshots]
+        return ClubPostsResponse(club_id=club_id, posts=posts, total=len(posts))
+
+    @app.post("/v1/posts", response_model=PostResponse, status_code=201, tags=["posts"])
+    def create_post(request: Request, payload: PostCreateRequest) -> PostResponse:
+        """Publishes a new fan victory-stat post into the bounded in-memory store.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            payload: Validated post body including optional bounded scalar ``stats``.
+
+        Returns:
+            Created victory-stat post payload.
+
+        Raises:
+            HTTPException: 404 if ``club_id`` is missing, or 400 on sport mismatch.
+        """
+        store = _get_club_store(request)
+        try:
+            created = store.create_post(
+                author_id=payload.author_id,
+                club_id=payload.club_id,
+                sport=payload.sport,
+                headline=payload.headline,
+                stats=payload.stats,
+                tags=payload.tags,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Club not found: {payload.club_id}") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _serialize_post(created)
+
+    @app.post("/v1/posts/{post_id}/like", response_model=LikeResponse, tags=["posts"])
+    def like_post(request: Request, post_id: str) -> LikeResponse:
+        """Increments the like count for a victory-stat post.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            post_id: Identifier of the target post.
+
+        Returns:
+            Updated like count payload.
+
+        Raises:
+            HTTPException: 404 if ``post_id`` is missing or evicted.
+        """
+        store = _get_club_store(request)
+        try:
+            likes = store.like_post(post_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Post not found: {post_id}") from exc
+        return LikeResponse(post_id=post_id, likes=likes)
+
+    @app.post("/v1/clubs/{club_id}/follow", response_model=FollowClubResponse, tags=["clubs"])
+    def follow_club(request: Request, club_id: str, payload: FollowClubRequest) -> FollowClubResponse:
+        """Follows a fan club for ``user_id`` and updates personalized feed ranking.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            club_id: Target fan club identifier.
+            payload: Request body identifying the fan.
+
+        Returns:
+            Updated follower count and follow status.
+
+        Raises:
+            HTTPException: 404 if ``club_id`` does not exist, or 400 on follow cap.
+        """
+        store = _get_club_store(request)
+        try:
+            follower_count, already_following, followed_ids = store.follow_club(payload.user_id, club_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Club not found: {club_id}") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return FollowClubResponse(
+            user_id=payload.user_id,
+            club_id=club_id,
+            follower_count=follower_count,
+            already_following=already_following,
+            followed_club_ids=followed_ids,
+        )
+
+    @app.get("/v1/feed", response_model=FeedResponse, tags=["feed"])
+    def get_feed(
+        request: Request,
+        user_id: str = Query(..., min_length=1, max_length=128),
+        limit: int = Query(default=20, ge=1, le=50),
+    ) -> FeedResponse:
+        """Returns a deterministic personalized ArenaClub home feed.
+
+        Blends followed clubs, associated/indexed athletes, engagement likes,
+        and recency, falling back to popular/recent posts for new fans.
+
+        Args:
+            request: Current HTTP request carrying application state.
+            user_id: Non-empty fan identifier.
+            limit: Maximum number of feed items to return (``1..50``).
+
+        Returns:
+            Ordered feed response with personalization reasons and source strategy.
+
+        Raises:
+            HTTPException: 400 if ``user_id`` is blank after trimming whitespace.
+        """
+        resolved_user = user_id.strip()
+        if not resolved_user:
+            raise HTTPException(status_code=400, detail="Missing required query parameter: user_id")
+        store = _get_club_store(request)
+        recommender: RecommenderService | None = getattr(request.app.state, "recommender", None)
+        followed_athletes = recommender.followed_players(resolved_user) if recommender is not None else ()
+        entries, source, followed_club_ids = store.get_feed(
+            resolved_user,
+            limit=limit,
+            followed_athletes=followed_athletes,
+        )
+        items = [
+            FeedItem(post=_serialize_post(entry.post), reason=entry.reason, score=entry.score)
+            for entry in entries
+        ]
+        return FeedResponse(
+            user_id=resolved_user,
+            items=items,
+            source=source,
+            followed_club_ids=followed_club_ids,
+        )
 
     @app.get("/", response_model=RecommendationResponse, include_in_schema=False)
     def legacy_root_recommendations(

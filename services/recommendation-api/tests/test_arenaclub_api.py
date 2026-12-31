@@ -1,0 +1,290 @@
+"""Unit and ASGI contract tests for ArenaClub clubs, posts, follows, and feed."""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import sys
+import unittest
+from pathlib import Path
+
+SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from recommendation_api.club_store import build_default_club_store  # noqa: E402
+from recommendation_api.config import Settings  # noqa: E402
+from recommendation_api.data_pipeline import build_index_from_records  # noqa: E402
+from recommendation_api.main import create_app  # noqa: E402
+from test_recommender import _asgi_request  # noqa: E402
+
+
+class TestClubStoreBounds(unittest.TestCase):
+    """Tests bounded memory eviction and idempotent follow bookkeeping."""
+
+    def test_fifo_post_eviction_keeps_store_bounded(self) -> None:
+        store = build_default_club_store(max_posts=3)
+        self.assertEqual(store.post_count, 3)
+
+        p4 = store.create_post(
+            author_id="fan_01",
+            club_id="cricket_mumbai_strikers",
+            sport="cricket",
+            headline="Fresh fourth victory post triggers FIFO eviction",
+            stats={"runs": 54},
+            tags=["cricket"],
+        )
+        self.assertEqual(store.post_count, 3)
+        self.assertEqual(p4.post_id, "post_000009")
+
+        # Oldest seeded posts (1..3) should have been evicted as new posts arrived.
+        p5 = store.create_post(
+            author_id="fan_01",
+            club_id="cricket_mumbai_strikers",
+            sport="cricket",
+            headline="Fifth post keeps post count capped at three",
+            stats={"wickets": 2},
+        )
+        p6 = store.create_post(
+            author_id="fan_01",
+            club_id="football_london_reds",
+            sport="football",
+            headline="Sixth post confirms FIFO eviction across clubs",
+            stats={"goals": 1},
+        )
+        self.assertEqual(store.post_count, 3)
+        # Seeded post_000008 has now been evicted; adding p7 evicts p4 (FIFO).
+        with self.assertRaises(KeyError):
+            store.like_post("post_000008")
+        p7 = store.create_post(
+            author_id="fan_01",
+            club_id="football_milan_blues",
+            sport="football",
+            headline="Seventh post evicts fourth post in strict FIFO order",
+            stats={"clean_sheet": True},
+        )
+        self.assertEqual(store.post_count, 3)
+        with self.assertRaises(KeyError):
+            store.like_post(p4.post_id)
+        self.assertEqual(store.like_post(p5.post_id), 1)
+        self.assertEqual(store.like_post(p6.post_id), 1)
+        self.assertEqual(store.like_post(p7.post_id), 1)
+
+        mumbai_posts = store.list_club_posts("cricket_mumbai_strikers", limit=10)
+        self.assertEqual([p.post_id for p in mumbai_posts], [p5.post_id])
+
+    def test_bounded_user_follow_eviction_updates_follower_count(self) -> None:
+        store = build_default_club_store(max_users=2)
+        club_id = "cricket_mumbai_strikers"
+        base = next(c.follower_count for c in store.list_clubs("cricket") if c.club_id == club_id)
+
+        count1, dup1, _ = store.follow_club("fan_a", club_id)
+        self.assertEqual(count1, base + 1)
+        self.assertFalse(dup1)
+
+        # Repeated follow is idempotent.
+        count_dup, dup2, _ = store.follow_club("fan_a", club_id)
+        self.assertEqual(count_dup, base + 1)
+        self.assertTrue(dup2)
+
+        store.follow_club("fan_b", club_id)
+        # Adding fan_c evicts fan_a (LRU) so live count stays capped at 2.
+        count3, _, _ = store.follow_club("fan_c", club_id)
+        self.assertEqual(count3, base + 2)
+
+
+class TestArenaClubApi(unittest.TestCase):
+    """Tests ArenaClub REST endpoints via in-memory ASGI requests."""
+
+    def test_clubs_posts_likes_follows_and_personalized_feed(self) -> None:
+        app = create_app(Settings(allow_sample_data=True))
+
+        async def run_flow() -> None:
+            async with app.router.lifespan_context(app):
+                # 1. List all clubs and filter by sport.
+                status, data, headers = await _asgi_request(app, "GET", "/v1/clubs")
+                self.assertEqual(status, 200)
+                self.assertEqual(data["total"], 6)
+                self.assertIn("x-request-id", headers)
+                self.assertIn("x-response-time-ms", headers)
+
+                status, cricket, _ = await _asgi_request(app, "GET", "/v1/clubs", "sport=cricket")
+                self.assertEqual(status, 200)
+                self.assertTrue(all(c["sport"] == "cricket" for c in cricket["clubs"]))
+                self.assertEqual(cricket["total"], 3)
+
+                status, football, _ = await _asgi_request(app, "GET", "/v1/clubs", "sport=football")
+                self.assertEqual(status, 200)
+                self.assertTrue(all(c["sport"] == "football" for c in football["clubs"]))
+                self.assertEqual(football["total"], 3)
+
+                status, _, _ = await _asgi_request(app, "GET", "/v1/clubs", "sport=tennis")
+                self.assertEqual(status, 422)
+
+                # 2. Unknown fan gets popular_fallback feed deterministically.
+                status, feed_before_1, feed_headers = await _asgi_request(
+                    app, "GET", "/v1/feed", "user_id=new_fan_77&limit=5"
+                )
+                status2, feed_before_2, _ = await _asgi_request(
+                    app, "GET", "/v1/feed", "user_id=new_fan_77&limit=5"
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(status2, 200)
+                self.assertEqual(feed_before_1["source"], "popular_fallback")
+                self.assertEqual(feed_before_1["items"], feed_before_2["items"])
+                self.assertIn("x-request-id", feed_headers)
+                self.assertIn("x-response-time-ms", feed_headers)
+
+                # 3. Create a victory-stat post and verify newest-first club listing.
+                payload = json.dumps(
+                    {
+                        "author_id": "new_fan_77",
+                        "club_id": "cricket_chennai_waves",
+                        "sport": "cricket",
+                        "headline": "Clutch final-over maiden seals a 4-run home win",
+                        "stats": {"wickets": 2, "economy": 4.5, "clean_finish": True},
+                        "tags": ["Cricket", "athlete_c05", "ATHLETE_C05", "thriller"],
+                    }
+                ).encode("utf-8")
+                status, created, _ = await _asgi_request(app, "POST", "/v1/posts", body=payload)
+                self.assertEqual(status, 201)
+                post_id = created["post_id"]
+                self.assertEqual(created["tags"], ["cricket", "athlete_c05", "thriller"])
+
+                status, club_posts, _ = await _asgi_request(
+                    app, "GET", "/v1/clubs/cricket_chennai_waves/posts", "limit=5"
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(club_posts["posts"][0]["post_id"], post_id)
+
+                # 4. Like post increments count; unknown post returns 404.
+                status, liked, _ = await _asgi_request(app, "POST", f"/v1/posts/{post_id}/like")
+                self.assertEqual(status, 200)
+                self.assertEqual(liked["likes"], 1)
+
+                status, _, _ = await _asgi_request(app, "POST", "/v1/posts/post_missing/like")
+                self.assertEqual(status, 404)
+
+                # 5. Follow club updates follower count and personalized feed immediately.
+                follow_body = json.dumps({"user_id": "new_fan_77"}).encode("utf-8")
+                status, follow1, _ = await _asgi_request(
+                    app, "POST", "/v1/clubs/cricket_chennai_waves/follow", body=follow_body
+                )
+                self.assertEqual(status, 200)
+                self.assertFalse(follow1["already_following"])
+                self.assertEqual(follow1["followed_club_ids"], ["cricket_chennai_waves"])
+
+                status, follow2, _ = await _asgi_request(
+                    app, "POST", "/v1/clubs/cricket_chennai_waves/follow", body=follow_body
+                )
+                self.assertEqual(status, 200)
+                self.assertTrue(follow2["already_following"])
+                self.assertEqual(follow2["follower_count"], follow1["follower_count"])
+
+                status, feed_after, _ = await _asgi_request(
+                    app, "GET", "/v1/feed", "user_id=new_fan_77&limit=5"
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(feed_after["source"], "personalized")
+                self.assertEqual(feed_after["items"][0]["post"]["club_id"], "cricket_chennai_waves")
+                self.assertEqual(feed_after["items"][0]["reason"], "followed_club")
+
+        asyncio.run(run_flow())
+
+    def test_post_and_route_validation_errors(self) -> None:
+        app = create_app(Settings(allow_sample_data=True))
+
+        async def run_flow() -> None:
+            async with app.router.lifespan_context(app):
+                # > 10 stats entries rejected.
+                too_many_stats = {f"s{i}": i for i in range(11)}
+                body = json.dumps(
+                    {
+                        "author_id": "fan_1",
+                        "club_id": "cricket_mumbai_strikers",
+                        "sport": "cricket",
+                        "headline": "Too many stat fields should fail",
+                        "stats": too_many_stats,
+                    }
+                ).encode("utf-8")
+                status, _, _ = await _asgi_request(app, "POST", "/v1/posts", body=body)
+                self.assertEqual(status, 422)
+
+                # Non-scalar stat value rejected.
+                nested_stats = json.dumps(
+                    {
+                        "author_id": "fan_1",
+                        "club_id": "cricket_mumbai_strikers",
+                        "sport": "cricket",
+                        "headline": "Nested stats should fail validation",
+                        "stats": {"splits": [1, 2, 3]},
+                    }
+                ).encode("utf-8")
+                status, _, _ = await _asgi_request(app, "POST", "/v1/posts", body=nested_stats)
+                self.assertEqual(status, 422)
+
+                # Sport mismatch rejected with 400.
+                mismatch = json.dumps(
+                    {
+                        "author_id": "fan_1",
+                        "club_id": "cricket_mumbai_strikers",
+                        "sport": "football",
+                        "headline": "Wrong sport for club should fail",
+                    }
+                ).encode("utf-8")
+                status, _, _ = await _asgi_request(app, "POST", "/v1/posts", body=mismatch)
+                self.assertEqual(status, 400)
+
+                # Missing club returns 404.
+                missing_club = json.dumps(
+                    {
+                        "author_id": "fan_1",
+                        "club_id": "cricket_unknown",
+                        "sport": "cricket",
+                        "headline": "Missing club should return 404",
+                    }
+                ).encode("utf-8")
+                status, _, _ = await _asgi_request(app, "POST", "/v1/posts", body=missing_club)
+                self.assertEqual(status, 404)
+
+                status, _, _ = await _asgi_request(app, "GET", "/v1/clubs/cricket_unknown/posts")
+                self.assertEqual(status, 404)
+
+                status, _, _ = await _asgi_request(app, "GET", "/v1/clubs/cricket_mumbai_strikers/posts", "limit=51")
+                self.assertEqual(status, 422)
+
+                status, _, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    "/v1/clubs/cricket_unknown/follow",
+                    body=json.dumps({"user_id": "fan_1"}).encode("utf-8"),
+                )
+                self.assertEqual(status, 404)
+
+                status, _, _ = await _asgi_request(app, "GET", "/v1/feed", "user_id=%20%20")
+                self.assertEqual(status, 400)
+
+        asyncio.run(run_flow())
+
+    def test_sample_data_generator_builds_cricket_football_index(self) -> None:
+        script_path = Path(__file__).resolve().parents[3] / "scripts" / "generate_sample_data.py"
+        spec = importlib.util.spec_from_file_location("generate_sample_data", script_path)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        clubs = mod.generate_clubs()
+        self.assertEqual({c["sport"] for c in clubs}, {"cricket", "football"})
+        posts = mod.generate_victory_posts(num_posts=12, seed=7)
+        self.assertEqual(len(posts), 12)
+        self.assertTrue(all(len(p["stats"]) <= 10 for p in posts))
+
+        events = mod.generate_events(num_users=10, events_per_user=6, seed=7)
+        index_data = build_index_from_records(events, max_popular=10)
+        self.assertEqual(len(index_data["user_players"]), 10)
+        self.assertGreater(len(index_data["popular_content"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
