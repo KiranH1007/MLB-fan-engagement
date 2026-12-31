@@ -63,15 +63,6 @@ ARENACLUB_HTML = """<!doctype html>
     }
     .brand svg { width: 32px; height: 32px; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .xp-pill {
-      background: rgba(251, 191, 36, 0.14);
-      border: 1px solid rgba(251, 191, 36, 0.4);
-      color: var(--gold);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.8rem;
-      font-weight: 700;
-    }
     select, input, textarea, button { font: inherit; color: var(--text); }
     .user-select {
       background: var(--surface);
@@ -108,21 +99,6 @@ ARENACLUB_HTML = """<!doctype html>
       color: var(--green);
     }
     main { max-width: 980px; margin: 0 auto; padding: 18px 18px 70px; }
-    .loop-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .loop-step {
-      background: linear-gradient(135deg, rgba(0,209,255,0.08), rgba(255,79,90,0.06));
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 11px 14px;
-      font-size: 0.82rem;
-    }
-    .loop-step strong { display: block; font-size: 0.86rem; margin-bottom: 2px; color: var(--text); }
-    .loop-step span { color: var(--muted); }
     .tabs {
       display: flex;
       gap: 8px;
@@ -401,24 +377,17 @@ ARENACLUB_HTML = """<!doctype html>
         <span>ArenaClub</span>
       </div>
       <div class="controls">
-        <span class="xp-pill" id="xpPill">0 XP · 0d streak</span>
         <select id="userSelect" class="user-select" aria-label="Active fan profile">
-          <option value="fan_cricket">Fan: fan_cricket (Cricket)</option>
-          <option value="fan_football">Fan: fan_football (Football)</option>
-          <option value="demo_user">Fan: demo_user (All Sports)</option>
+          <option value="fan_cricket">fan_cricket</option>
+          <option value="fan_football">fan_football</option>
+          <option value="demo_user">demo_user</option>
         </select>
-        <button class="btn btn-primary" id="openPostModal">+ Share Moment</button>
+        <button class="btn btn-primary" id="openPostModal">+ New Post</button>
       </div>
     </div>
   </header>
 
   <main>
-    <div class="loop-strip">
-      <div class="loop-step"><strong>1. Predict (+10 XP)</strong><span>1-tap match-day polls inside your club</span></div>
-      <div class="loop-step"><strong>2. Share Proof (+25 XP)</strong><span>Stadium photo, ≤2 min clip link + stats</span></div>
-      <div class="loop-step"><strong>3. Debate &amp; Rank (+5 XP)</strong><span>Comments &amp; likes climb the Club Leaderboard</span></div>
-    </div>
-
     <div class="tabs">
       <div class="tab-group">
         <button class="tab active" data-tab="feed">Home Feed</button>
@@ -476,7 +445,7 @@ ARENACLUB_HTML = """<!doctype html>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
         <button type="button" class="btn" id="closePostModal">Cancel</button>
-        <button type="submit" class="btn btn-primary">Publish (+25 XP)</button>
+        <button type="submit" class="btn btn-primary">Publish</button>
       </div>
     </form>
   </div>
@@ -575,8 +544,7 @@ ARENACLUB_HTML = """<!doctype html>
     }
 
     function updateXpPill() {
-      const me = state.leaderboard.find((e) => e.user_id === state.userId);
-      $("xpPill").textContent = me ? `${me.xp} XP · ${me.streak_days}d streak · #${me.rank}` : "0 XP · Rookie";
+      // Reserved for future profile sheet; keep navbar minimal.
     }
 
     function renderClubOptions() {
@@ -625,8 +593,8 @@ ARENACLUB_HTML = """<!doctype html>
               ? comments.map((c) => `<div class="comment-row"><strong>${esc(c.author_id)}:</strong> ${esc(c.body)}</div>`).join("")
               : `<div class="meta">No comments yet — start the debate!</div>`}
             <form class="comment-form" data-comment-form="${esc(post.post_id)}">
-              <input placeholder="Add your match take (+5 XP)..." maxlength="400" required />
-              <button class="btn btn-primary" type="submit">Send</button>
+              <input placeholder="Add a comment..." maxlength="400" required />
+              <button class="btn btn-primary" type="submit">Post</button>
             </form>
           </div>`
         : "";
@@ -711,27 +679,26 @@ ARENACLUB_HTML = """<!doctype html>
                   </div>
                   <h3 class="headline">${esc(poll.question)}</h3>
                   <div class="grid" style="gap:8px;">${opts}</div>
-                  <div class="meta">${esc(poll.total_votes)} votes · +10 Club XP for predicting</div>
+                  <div class="meta">${esc(poll.total_votes)} votes</div>
                 </article>`;
             }).join("")}</div>`
           : `<div class="card empty">No active polls for this sport right now.</div>`;
       } else if (state.tab === "leaderboard") {
         root.innerHTML = `
           <div class="card">
-            <h3 class="headline">Top Fans Leaderboard</h3>
-            <div class="meta">XP = Posts (+25) · Poll Predictions (+10) · Comments (+5) · Likes Received (+2)</div>
+            <h3 class="headline">Club Standings</h3>
+            <div class="meta">Ranked by posts, match predictions, comments, and likes.</div>
             <div class="grid" style="gap:8px;margin-top:6px;">
               ${state.leaderboard.map((e) => `
                 <div class="lb-row">
                   <div class="lb-rank">#${esc(e.rank)}</div>
                   <div>
                     <strong>@${esc(e.user_id)}</strong>
-                    <div class="meta">${esc(e.posts_count)} posts · ${esc(e.votes_count)} votes · ${esc(e.comments_count)} comments</div>
+                    <div class="meta">${esc(e.posts_count)} posts · ${esc(e.votes_count)} picks · ${esc(e.comments_count)} comments</div>
                   </div>
-                  <span class="pill pill-gold">${esc(e.badge)}</span>
+                  <span class="pill pill-reason">${esc(e.badge)}</span>
                   <div style="text-align:right;">
-                    <div style="font-weight:800;color:var(--cyan);">${esc(e.xp)} XP</div>
-                    <div class="meta">${esc(e.streak_days)}d streak</div>
+                    <div style="font-weight:800;color:var(--text);">${esc(e.xp)} pts</div>
                   </div>
                 </div>`).join("")}
             </div>
@@ -839,7 +806,7 @@ ARENACLUB_HTML = """<!doctype html>
             method: "POST",
             body: JSON.stringify({ user_id: state.userId, option_index: Number(pollBtn.dataset.opt) }),
           });
-          showToast(res.already_voted ? "Already voted on this poll" : `Vote locked! +${res.xp_awarded} XP`);
+          showToast(res.already_voted ? "Vote already recorded" : "Vote recorded");
           await loadAll(false);
         } catch (err) {
           showToast("Vote failed: " + err.message);
@@ -862,7 +829,7 @@ ARENACLUB_HTML = """<!doctype html>
           });
           const res = await api(`/v1/posts/${encodeURIComponent(postId)}/comments`);
           state.openComments.set(postId, res.comments);
-          showToast("Comment posted! +5 XP");
+          showToast("Comment posted");
           await loadAll(false);
         } catch (err) {
           showToast("Comment failed: " + err.message);
@@ -921,7 +888,7 @@ ARENACLUB_HTML = """<!doctype html>
         $("postModal").classList.remove("open");
         state.tab = "feed";
         document.querySelectorAll("[data-tab]").forEach((el) => el.classList.toggle("active", el.dataset.tab === "feed"));
-        showToast("Moment published! +25 XP");
+        showToast("Post published");
         await loadAll(false);
       } catch (err) {
         showToast("Could not post: " + err.message);
