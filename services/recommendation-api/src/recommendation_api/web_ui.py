@@ -542,45 +542,56 @@ ZINGSQUAD_HTML = """<!doctype html>
   </main>
 
   <div class="modal-backdrop" id="postModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <form class="modal" id="postForm">
-      <h2 id="modalTitle" style="margin:0;font-size:1.15rem;">Share Fan Moment &amp; Victory Stat</h2>
-      <div class="field">
-        <label for="postClub">Fan Club</label>
-        <select id="postClub" required></select>
+    <form class="modal" id="postForm" style="gap:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 id="modalTitle" style="margin:0;font-size:1.08rem;">New Post</h2>
+        <select id="postClub" class="user-select" style="padding:5px 10px;font-size:0.8rem;" aria-label="Fan club" required></select>
       </div>
-      <div class="field">
-        <label for="postHeadline">Headline</label>
-        <textarea id="postHeadline" rows="2" minlength="3" maxlength="240" placeholder="e.g. Electric stadium roar after the winning six!" required></textarea>
+      <textarea id="postHeadline" rows="3" minlength="3" maxlength="240" placeholder="What's the moment?" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:0.98rem;resize:none;" required></textarea>
+
+      <div id="composerPreview" style="display:none;position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--border);max-height:190px;">
+        <img id="composerPreviewImg" alt="Preview" style="width:100%;max-height:190px;object-fit:cover;display:block;" />
+        <button type="button" id="clearMediaPreview" class="btn" style="position:absolute;top:8px;right:8px;padding:4px 9px;font-size:0.74rem;background:rgba(20,20,19,0.75);color:#fff;border:none;">✕</button>
       </div>
-      <div class="two-col">
-        <div class="field">
-          <label for="mediaType">Media attachment (v1)</label>
-          <select id="mediaType">
-            <option value="none">Stat card only</option>
-            <option value="image">Image (https URL)</option>
-            <option value="video_link">Fan clip link (≤ 2 min)</option>
-          </select>
+
+      <div class="tab-group" id="momentTags">
+        <button type="button" class="chip" data-moment-tag="thriller">#Thriller</button>
+        <button type="button" class="chip" data-moment-tag="clutch">#Clutch</button>
+        <button type="button" class="chip" data-moment-tag="robbed">#Robbed</button>
+        <button type="button" class="chip" data-moment-tag="stadium">#Stadium</button>
+      </div>
+
+      <div id="linkDrawer" style="display:none;gap:8px;flex-direction:column;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px;">
+        <div class="two-col">
+          <input id="mediaUrl" type="url" placeholder="Paste photo or clip link (https://...)" style="width:100%;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:0.86rem;" />
+          <input id="mediaDuration" type="number" min="1" max="120" placeholder="Length in sec (≤ 120)" style="width:100%;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:0.86rem;" />
         </div>
-        <div class="field">
-          <label for="mediaDuration">Clip duration (sec, max 120)</label>
-          <input id="mediaDuration" type="number" min="1" max="120" placeholder="45" />
+        <select id="mediaType" style="width:100%;background:#fff;border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:0.84rem;">
+          <option value="video_link">Fan clip link (≤ 2 min)</option>
+          <option value="image">Image URL</option>
+        </select>
+      </div>
+
+      <div id="statDrawer" style="display:none;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px;">
+        <div class="two-col">
+          <input id="statKey1" placeholder="Stat (e.g. runs / xG)" maxlength="40" style="width:100%;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:0.86rem;" />
+          <input id="statVal1" placeholder="Value (e.g. 88 / 1.4)" maxlength="64" style="width:100%;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:0.86rem;" />
         </div>
       </div>
-      <div class="field">
-        <label for="mediaUrl">Media URL (optional — https://...)</label>
-        <input id="mediaUrl" type="url" placeholder="https://example.com/stadium-moment.jpg" />
-      </div>
-      <div class="field">
-        <label for="mediaCaption">Moment caption (optional)</label>
-        <input id="mediaCaption" maxlength="160" placeholder="Gate 4 stand — last over thriller" />
-      </div>
-      <div class="two-col">
-        <div class="field"><label for="statKey1">Stat label</label><input id="statKey1" placeholder="runs" maxlength="40" /></div>
-        <div class="field"><label for="statVal1">Value</label><input id="statVal1" placeholder="102" maxlength="64" /></div>
-      </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-        <button type="button" class="btn" id="closePostModal">Cancel</button>
-        <button type="submit" class="btn btn-primary">Publish</button>
+
+      <input id="mediaFileInput" type="file" accept="image/*,video/*" style="display:none;" />
+      <input id="mediaCaption" type="hidden" value="" />
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="btn" id="pickCameraBtn" title="Attach photo or clip" style="padding:7px 11px;">📷 Media</button>
+          <button type="button" class="btn" id="toggleLinkDrawer" title="Paste image or video link" style="padding:7px 11px;">🔗 Link</button>
+          <button type="button" class="btn" id="toggleStatDrawer" title="Attach optional stat" style="padding:7px 11px;">📊 Stat</button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn" id="closePostModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Post</button>
+        </div>
       </div>
     </form>
   </div>
@@ -1215,6 +1226,65 @@ ZINGSQUAD_HTML = """<!doctype html>
       }
     });
 
+    let selectedMomentTag = "";
+    let pickedLocalMedia = null; // { name, kind: "image"|"video_link", duration: number|null }
+
+    $("pickCameraBtn").addEventListener("click", () => $("mediaFileInput").click());
+    $("mediaFileInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const isVideo = file.type.startsWith("video/");
+      pickedLocalMedia = { name: file.name, kind: isVideo ? "video_link" : "image", duration: null };
+      $("mediaCaption").value = file.name.slice(0, 140);
+      if (isVideo) {
+        const video = document.createElement("video");
+        video.preload = "metadata";
+        video.onloadedmetadata = () => {
+          URL.revokeObjectURL(video.src);
+          const secs = Math.round(video.duration || 0);
+          if (secs > 120) {
+            showToast("Clips must be 2 minutes or shorter");
+            pickedLocalMedia = null;
+            $("mediaFileInput").value = "";
+            return;
+          }
+          pickedLocalMedia.duration = Math.max(1, secs);
+          showToast(`Clip attached (${secs}s)`);
+        };
+        video.src = URL.createObjectURL(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          $("composerPreviewImg").src = String(reader.result);
+          $("composerPreview").style.display = "block";
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+    $("clearMediaPreview").addEventListener("click", () => {
+      pickedLocalMedia = null;
+      $("mediaFileInput").value = "";
+      $("mediaCaption").value = "";
+      $("composerPreview").style.display = "none";
+    });
+    $("toggleLinkDrawer").addEventListener("click", () => {
+      const el = $("linkDrawer");
+      el.style.display = el.style.display === "none" ? "flex" : "none";
+    });
+    $("toggleStatDrawer").addEventListener("click", () => {
+      const el = $("statDrawer");
+      el.style.display = el.style.display === "none" ? "block" : "none";
+    });
+    document.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-moment-tag]");
+      if (!chip) return;
+      const tag = chip.dataset.momentTag;
+      selectedMomentTag = selectedMomentTag === tag ? "" : tag;
+      document.querySelectorAll("[data-moment-tag]").forEach((el) => {
+        el.classList.toggle("active", el.dataset.momentTag === selectedMomentTag);
+      });
+    });
+
     $("postForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const club = state.allClubs.find((c) => c.club_id === $("postClub").value);
@@ -1228,11 +1298,17 @@ ZINGSQUAD_HTML = """<!doctype html>
         stats[k] = Number.isFinite(num) ? num : rawV;
       }
 
-      const mediaType = $("mediaType").value;
       const mediaUrl = $("mediaUrl").value.trim() || null;
-      const mediaCaption = $("mediaCaption").value.trim() || null;
       const rawDur = $("mediaDuration").value.trim();
-      const mediaDuration = rawDur ? Number(rawDur) : null;
+      const mediaType = pickedLocalMedia
+        ? pickedLocalMedia.kind
+        : (mediaUrl ? $("mediaType").value : "none");
+      const mediaDuration = pickedLocalMedia && pickedLocalMedia.duration
+        ? pickedLocalMedia.duration
+        : (rawDur ? Number(rawDur) : null);
+      const mediaCaption = $("mediaCaption").value.trim() || (pickedLocalMedia ? pickedLocalMedia.name : null);
+      const tags = [club.sport, club.club_id];
+      if (selectedMomentTag) tags.push(selectedMomentTag);
 
       try {
         await api("/v1/posts", {
@@ -1243,7 +1319,7 @@ ZINGSQUAD_HTML = """<!doctype html>
             sport: club.sport,
             headline: $("postHeadline").value.trim(),
             stats,
-            tags: [club.sport, club.club_id],
+            tags,
             media_type: mediaType,
             media_url: mediaUrl,
             media_caption: mediaCaption,
@@ -1251,10 +1327,16 @@ ZINGSQUAD_HTML = """<!doctype html>
           }),
         });
         $("postForm").reset();
+        pickedLocalMedia = null;
+        selectedMomentTag = "";
+        $("composerPreview").style.display = "none";
+        $("linkDrawer").style.display = "none";
+        $("statDrawer").style.display = "none";
+        document.querySelectorAll("[data-moment-tag]").forEach((el) => el.classList.remove("active"));
         $("postModal").classList.remove("open");
         state.tab = "feed";
         document.querySelectorAll("[data-tab]").forEach((el) => el.classList.toggle("active", el.dataset.tab === "feed"));
-        showToast("Post published");
+        showToast("Posted!");
         await loadAll(false);
       } catch (err) {
         showToast("Could not post: " + err.message);
