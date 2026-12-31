@@ -677,9 +677,9 @@ class SqlitePollStore:
             accuracy = min(92, 60 + max(0, top_votes) * 8)
             headline = f"@{top_caller} leads {room['name']} on season calls"
             share_text = (
-                f"ZingSquad Receipt · {room['name']} ({match_label}) — "
+                f"ZingSquad Flex Card · {room['name']} ({match_label}) — "
                 f"@{top_caller} on top ({accuracy}% call accuracy). "
-                f"Join with code {room['invite_code']} (free-to-play, zero betting)."
+                f"Join the squad: {room['invite_code']} · Pure game knowledge."
             )
             return SquadReceiptSnapshot(
                 room_id=room["room_id"],

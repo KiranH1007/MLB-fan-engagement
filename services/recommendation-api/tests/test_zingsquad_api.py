@@ -630,11 +630,11 @@ class TestZingSquadApi(unittest.TestCase):
                 )
                 self.assertEqual(st, 404)
 
-                # Shareable receipt card includes room metadata & free-to-play disclaimer
+                # Shareable Flex Card includes room metadata & confident non-betting copy
                 st, receipt, _ = await _asgi_request(app, "GET", f"/v1/squads/{room_id}/receipt")
                 self.assertEqual(st, 200)
                 self.assertEqual(receipt["invite_code"], code)
-                self.assertIn("zero betting", receipt["share_text"].lower())
+                self.assertIn("flex card", receipt["share_text"].lower())
 
         asyncio.run(run())
 

@@ -877,7 +877,7 @@ ZINGSQUAD_HTML = """<!doctype html>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
               <div>
                 <h3 class="headline">Private Squad &amp; Creator Rooms</h3>
-                <div class="meta">One invite link for your WhatsApp group or YouTube audience — free-to-play bragging rights, zero betting.</div>
+                <div class="meta">One link for your squad or stream. Call matches, talk smack, flex who called it right.</div>
               </div>
               <form id="joinSquadForm" style="display:flex;gap:8px;flex-wrap:wrap;">
                 <input id="joinCodeInput" placeholder="Invite code e.g. CRK101" maxlength="12" style="background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:0.84rem;text-transform:uppercase;width:180px;" required />
@@ -916,7 +916,7 @@ ZINGSQUAD_HTML = """<!doctype html>
               <div class="actions">
                 <div class="actions-left">
                   <button class="btn btn-follow" data-copy-invite="${esc(s.invite_path)}" data-invite-code="${esc(s.invite_code)}">Copy Invite</button>
-                  <button class="btn" data-open-receipt="${esc(s.room_id)}">Receipt</button>
+                  <button class="btn" data-open-receipt="${esc(s.room_id)}">Flex Card</button>
                   ${ytLink}
                 </div>
                 ${s.joined ? `<span class="pill pill-cricket">Joined</span>` : `<button class="btn btn-primary" data-quick-join="${esc(s.invite_code)}">Join</button>`}
@@ -1306,7 +1306,7 @@ ZINGSQUAD_HTML = """<!doctype html>
           $("receiptModalBody").innerHTML = `
             <div style="background:linear-gradient(145deg,#141413,#28231a);color:#faf9f6;border:1px solid #c9971f;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-weight:800;letter-spacing:-0.01em;">Zing<span style="color:#c9971f;">Squad</span> Receipt</span>
+                <span style="font-weight:800;letter-spacing:-0.01em;">Zing<span style="color:#c9971f;">Squad</span> Flex Card</span>
                 <span class="pill pill-gold">${esc(r.invite_code)}</span>
               </div>
               <div style="font-size:1.15rem;font-weight:800;">${esc(r.room_name)}</div>
@@ -1315,7 +1315,7 @@ ZINGSQUAD_HTML = """<!doctype html>
                 <div><div style="font-size:0.68rem;color:#cfc6b3;text-transform:uppercase;">Top Caller</div><div style="font-weight:800;color:#e5be54;margin-top:2px;">@${esc(r.top_caller)}</div></div>
                 <div><div style="font-size:0.68rem;color:#cfc6b3;text-transform:uppercase;">Call Accuracy</div><div style="font-weight:800;color:#fff;margin-top:2px;">${esc(r.accuracy_pct)}%</div></div>
               </div>
-              <div style="font-size:0.8rem;color:#cfc6b3;">Free-to-play bragging rights · Zero betting</div>
+              <div style="font-size:0.8rem;color:#cfc6b3;">Pure game knowledge · No luck, just ball</div>
             </div>
             <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
               <button class="btn" id="closeReceiptModal">Close</button>
@@ -1326,13 +1326,13 @@ ZINGSQUAD_HTML = """<!doctype html>
           $("copyReceiptBtn").onclick = async () => {
             try {
               await navigator.clipboard.writeText(r.share_text);
-              showToast("Receipt copied for WhatsApp / Instagram");
+              showToast("Flex Card copied for WhatsApp / Instagram");
             } catch {
               showToast("Ready to share");
             }
           };
         } catch (err) {
-          showToast("Receipt failed: " + err.message);
+          showToast("Flex Card failed: " + err.message);
         }
       }
     });
