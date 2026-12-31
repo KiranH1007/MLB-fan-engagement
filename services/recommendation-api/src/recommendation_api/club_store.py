@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Iterable, Literal
 
 SportType = Literal["cricket", "football"]
+MediaType = Literal["none", "image", "video_link"]
 StatValue = int | float | str | bool
 FeedReason = Literal["followed_club", "followed_athlete", "trending"]
 
@@ -71,6 +72,10 @@ class PostRecord:
     created_at: str
     created_seq: int
     likes: int = 0
+    media_type: MediaType = "none"
+    media_url: str | None = None
+    media_caption: str | None = None
+    media_duration_seconds: int | None = None
 
 
 @dataclass(frozen=True)
@@ -100,6 +105,10 @@ class PostSnapshot:
     tags: tuple[str, ...] = ()
     likes: int = 0
     created_at: str = ""
+    media_type: MediaType = "none"
+    media_url: str | None = None
+    media_caption: str | None = None
+    media_duration_seconds: int | None = None
 
 
 @dataclass(frozen=True)
@@ -127,6 +136,10 @@ def _to_post_snapshot(record: PostRecord) -> PostSnapshot:
         tags=record.tags,
         likes=record.likes,
         created_at=record.created_at,
+        media_type=record.media_type,
+        media_url=record.media_url,
+        media_caption=record.media_caption,
+        media_duration_seconds=record.media_duration_seconds,
     )
 
 
@@ -225,6 +238,22 @@ class ClubStore:
         with self._lock:
             return self._clubs.get(club_id)
 
+    def has_post(self, post_id: str) -> bool:
+        """Returns ``True`` if ``post_id`` is currently retained in the store."""
+        with self._lock:
+            return post_id in self._posts
+
+    def post_stats_by_author(self, sport: SportType | None = None) -> dict[str, tuple[int, int]]:
+        """Aggregates ``(post_count, total_likes)`` per author for leaderboard XP."""
+        with self._lock:
+            totals: dict[str, tuple[int, int]] = {}
+            for post in self._posts.values():
+                if sport is not None and post.sport != sport:
+                    continue
+                prev_count, prev_likes = totals.get(post.author_id, (0, 0))
+                totals[post.author_id] = (prev_count + 1, prev_likes + post.likes)
+            return totals
+
     def create_post(
         self,
         *,
@@ -236,6 +265,10 @@ class ClubStore:
         tags: Iterable[str] = (),
         initial_likes: int = 0,
         created_at: str | None = None,
+        media_type: MediaType = "none",
+        media_url: str | None = None,
+        media_caption: str | None = None,
+        media_duration_seconds: int | None = None,
     ) -> PostSnapshot:
         """Creates a new victory-stat post, evicting oldest posts if at cap.
 
@@ -289,6 +322,10 @@ class ClubStore:
                 created_at=created_at or _utc_now_iso(),
                 created_seq=self._post_seq,
                 likes=max(0, initial_likes),
+                media_type=media_type,
+                media_url=media_url,
+                media_caption=media_caption,
+                media_duration_seconds=media_duration_seconds,
             )
             self._posts[post_id] = record
             self._club_post_ids[club_id].append(post_id)
@@ -531,6 +568,9 @@ def build_default_club_store(
             "tags": ["cricket", "death-overs", "athlete_c01"],
             "initial_likes": 48,
             "created_at": "2026-12-20T16:10:00Z",
+            "media_type": "video_link",
+            "media_caption": "Fan stand clip — East Upper Deck, 19.6 overs",
+            "media_duration_seconds": 42,
         },
         {
             "author_id": "fan_c002",
@@ -541,6 +581,8 @@ def build_default_club_store(
             "tags": ["cricket", "chase", "athlete_c03"],
             "initial_likes": 62,
             "created_at": "2026-12-20T16:25:00Z",
+            "media_type": "image",
+            "media_caption": "Post-match scoreboard glow from Gate 4 stand",
         },
         {
             "author_id": "fan_c003",
@@ -551,6 +593,8 @@ def build_default_club_store(
             "tags": ["cricket", "spin", "athlete_c05"],
             "initial_likes": 31,
             "created_at": "2026-12-20T16:40:00Z",
+            "media_type": "image",
+            "media_caption": "Full-house yellow wall celebrating the double break",
         },
         {
             "author_id": "fan_f001",
@@ -561,6 +605,9 @@ def build_default_club_store(
             "tags": ["football", "comeback", "athlete_f01"],
             "initial_likes": 74,
             "created_at": "2026-12-20T17:00:00Z",
+            "media_type": "video_link",
+            "media_caption": "Behind-the-goal fan reaction — 90+2' roar",
+            "media_duration_seconds": 68,
         },
         {
             "author_id": "fan_f002",
@@ -571,6 +618,8 @@ def build_default_club_store(
             "tags": ["football", "counterattack", "athlete_f03"],
             "initial_likes": 55,
             "created_at": "2026-12-20T17:15:00Z",
+            "media_type": "image",
+            "media_caption": "Away end choreography before kickoff",
         },
         {
             "author_id": "fan_f003",
@@ -614,6 +663,9 @@ def build_default_club_store(
             tags=list(item["tags"]),  # type: ignore[arg-type]
             initial_likes=int(item["initial_likes"]),  # type: ignore[arg-type]
             created_at=str(item["created_at"]),
+            media_type=item.get("media_type", "none"),  # type: ignore[arg-type]
+            media_caption=item.get("media_caption"),  # type: ignore[arg-type]
+            media_duration_seconds=item.get("media_duration_seconds"),  # type: ignore[arg-type]
         )
 
     return store

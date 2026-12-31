@@ -1,8 +1,8 @@
 """Self-contained interactive web preview UI for ArenaClub.
 
-Served at ``GET /app`` (and ``GET /`` when requested by a browser without
-``user_id``) so founders and testers experience real fan-club cards, victory
-stats, likes, follows, and posting instead of raw JSON payloads.
+Demonstrates the full daily fan habit loop (Match-Day Polls -> Victory-Stat
+& Media Posts -> Debate Comments -> Fan Leaderboard) with automatic sport
+filtering per active fan profile.
 """
 
 from __future__ import annotations
@@ -12,17 +12,18 @@ ARENACLUB_HTML = """<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ArenaClub — Cricket & Football Fan Clubs</title>
+  <title>ArenaClub — Match-Day Fan Clubs, Polls & Victory Stats</title>
   <style>
     :root {
-      --bg: #071326;
-      --surface: #0f223f;
-      --surface-2: #163056;
+      --bg: #061224;
+      --surface: #0e213e;
+      --surface-2: #152e54;
       --border: rgba(255, 255, 255, 0.09);
       --text: #f3f7fc;
       --muted: #93a7c2;
       --cyan: #00d1ff;
       --coral: #ff4f5a;
+      --gold: #fbbf24;
       --green: #22c55e;
       --radius: 16px;
     }
@@ -30,7 +31,7 @@ ARENACLUB_HTML = """<!doctype html>
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: radial-gradient(circle at top right, #102a52 0%, var(--bg) 52%);
+      background: radial-gradient(circle at top right, #112e5a 0%, var(--bg) 52%);
       color: var(--text);
       min-height: 100vh;
     }
@@ -39,16 +40,16 @@ ARENACLUB_HTML = """<!doctype html>
       top: 0;
       z-index: 20;
       backdrop-filter: blur(14px);
-      background: rgba(7, 19, 38, 0.88);
+      background: rgba(6, 18, 36, 0.9);
       border-bottom: 1px solid var(--border);
     }
     .nav {
       max-width: 980px;
       margin: 0 auto;
-      padding: 14px 18px;
+      padding: 12px 18px;
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       justify-content: space-between;
     }
@@ -62,35 +63,40 @@ ARENACLUB_HTML = """<!doctype html>
     }
     .brand svg { width: 32px; height: 32px; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input, textarea, button {
-      font: inherit;
-      color: var(--text);
+    .xp-pill {
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: var(--gold);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
     }
+    select, input, textarea, button { font: inherit; color: var(--text); }
     .user-select {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 7px 12px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
     .btn {
       border: 1px solid var(--border);
       background: var(--surface);
       border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 0.88rem;
+      padding: 7px 13px;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
       transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
     }
-    .btn:hover { background: var(--surface-2); border-color: rgba(255,255,255,0.2); }
+    .btn:hover { background: var(--surface-2); border-color: rgba(255,255,255,0.22); }
     .btn:active { transform: scale(0.97); }
     .btn-primary {
-      background: linear-gradient(135deg, var(--coral), #ff6f59);
+      background: linear-gradient(135deg, var(--coral), #ff7056);
       border-color: transparent;
       color: #fff;
     }
-    .btn-primary:hover { filter: brightness(1.06); }
     .btn-follow {
       background: rgba(0, 209, 255, 0.14);
       border-color: rgba(0, 209, 255, 0.5);
@@ -101,21 +107,22 @@ ARENACLUB_HTML = """<!doctype html>
       border-color: rgba(34, 197, 94, 0.45);
       color: var(--green);
     }
-    main { max-width: 980px; margin: 0 auto; padding: 20px 18px 60px; }
-    .banner {
-      background: linear-gradient(135deg, rgba(0,209,255,0.12), rgba(255,79,90,0.12));
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 18px;
-      margin-bottom: 18px;
-      display: flex;
-      flex-wrap: wrap;
+    main { max-width: 980px; margin: 0 auto; padding: 18px 18px 70px; }
+    .loop-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.9rem;
+      margin-bottom: 16px;
     }
-    .banner span { color: var(--muted); }
+    .loop-step {
+      background: linear-gradient(135deg, rgba(0,209,255,0.08), rgba(255,79,90,0.06));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 0.82rem;
+    }
+    .loop-step strong { display: block; font-size: 0.86rem; margin-bottom: 2px; color: var(--text); }
+    .loop-step span { color: var(--muted); }
     .tabs {
       display: flex;
       gap: 8px;
@@ -132,21 +139,17 @@ ARENACLUB_HTML = """<!doctype html>
       padding: 8px 14px;
       border-radius: 999px;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       cursor: pointer;
     }
-    .tab.active {
-      background: var(--text);
-      color: var(--bg);
-      border-color: var(--text);
-    }
+    .tab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
     .chip {
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--muted);
       padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -175,10 +178,10 @@ ARENACLUB_HTML = """<!doctype html>
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       padding: 3px 10px;
       border-radius: 999px;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -186,21 +189,88 @@ ARENACLUB_HTML = """<!doctype html>
     .pill-cricket { background: rgba(0, 209, 255, 0.16); color: var(--cyan); }
     .pill-football { background: rgba(255, 79, 90, 0.18); color: #ff7c85; }
     .pill-reason { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+    .pill-gold { background: rgba(251, 191, 36, 0.16); color: var(--gold); }
     .headline { margin: 0; font-size: 1.08rem; line-height: 1.38; font-weight: 700; }
     .meta { color: var(--muted); font-size: 0.82rem; }
+    .media-frame {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 168px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 14px;
+      background-size: cover;
+      background-position: center;
+    }
+    .media-cricket {
+      background:
+        radial-gradient(circle at 80% 25%, rgba(0, 209, 255, 0.32), transparent 55%),
+        linear-gradient(135deg, #0b2447 0%, #07162d 60%, #10324f 100%);
+    }
+    .media-football {
+      background:
+        radial-gradient(circle at 80% 25%, rgba(255, 79, 90, 0.32), transparent 55%),
+        linear-gradient(135deg, #271329 0%, #0d1d3a 60%, #122e4f 100%);
+    }
+    .media-frame img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .media-overlay {
+      position: relative;
+      z-index: 2;
+      background: linear-gradient(180deg, transparent, rgba(6, 18, 36, 0.88));
+      margin: -14px;
+      padding: 34px 14px 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .media-badge {
+      background: rgba(6, 18, 36, 0.82);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .play-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -60%);
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 79, 90, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      z-index: 2;
+    }
     .stats-row {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
       gap: 8px;
     }
     .stat-box {
-      background: rgba(7, 19, 38, 0.55);
+      background: rgba(6, 18, 36, 0.58);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 9px 11px;
     }
     .stat-val { font-size: 1.05rem; font-weight: 800; color: var(--cyan); }
-    .stat-key { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+    .stat-key { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
     .actions {
       display: flex;
       align-items: center;
@@ -208,12 +278,69 @@ ARENACLUB_HTML = """<!doctype html>
       gap: 8px;
       padding-top: 6px;
       border-top: 1px solid var(--border);
+      flex-wrap: wrap;
     }
-    .actions-left { display: flex; gap: 8px; align-items: center; }
+    .actions-left { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .comments-box {
+      background: rgba(6, 18, 36, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .comment-row { font-size: 0.86rem; line-height: 1.35; }
+    .comment-row strong { color: var(--cyan); }
+    .comment-form { display: flex; gap: 8px; margin-top: 4px; }
+    .comment-form input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+    }
+    .poll-option {
+      position: relative;
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--border);
+      background: rgba(6, 18, 36, 0.55);
+      border-radius: 12px;
+      padding: 10px 12px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .poll-option.selected { border-color: var(--cyan); }
+    .poll-bar {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: rgba(0, 209, 255, 0.16);
+      z-index: 0;
+      pointer-events: none;
+    }
+    .poll-option span { position: relative; z-index: 1; }
+    .lb-row {
+      display: grid;
+      grid-template-columns: 44px 1fr auto auto;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 14px;
+      background: rgba(6, 18, 36, 0.5);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .lb-rank { font-size: 1.15rem; font-weight: 800; color: var(--gold); text-align: center; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(4, 10, 20, 0.75);
+      background: rgba(4, 10, 20, 0.78);
       display: none;
       align-items: center;
       justify-content: center;
@@ -223,23 +350,25 @@ ARENACLUB_HTML = """<!doctype html>
     .modal-backdrop.open { display: flex; }
     .modal {
       width: 100%;
-      max-width: 480px;
+      max-width: 500px;
+      max-height: 92vh;
+      overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
-    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    .field label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
     .field input, .field select, .field textarea {
       width: 100%;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.92rem;
+      padding: 9px 11px;
+      font-size: 0.9rem;
     }
     .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .toast {
@@ -251,14 +380,13 @@ ARENACLUB_HTML = """<!doctype html>
       color: var(--text);
       padding: 10px 16px;
       border-radius: 12px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       display: none;
       z-index: 60;
     }
     .toast.show { display: block; }
-    .empty { color: var(--muted); text-align: center; padding: 36px 16px; }
+    .empty { color: var(--muted); text-align: center; padding: 34px 16px; }
     a { color: var(--cyan); text-decoration: none; }
-    a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -273,33 +401,34 @@ ARENACLUB_HTML = """<!doctype html>
         <span>ArenaClub</span>
       </div>
       <div class="controls">
+        <span class="xp-pill" id="xpPill">0 XP · 0d streak</span>
         <select id="userSelect" class="user-select" aria-label="Active fan profile">
-          <option value="demo_user">Fan: demo_user</option>
-          <option value="fan_cricket">Fan: fan_cricket</option>
-          <option value="fan_football">Fan: fan_football</option>
+          <option value="fan_cricket">Fan: fan_cricket (Cricket)</option>
+          <option value="fan_football">Fan: fan_football (Football)</option>
+          <option value="demo_user">Fan: demo_user (All Sports)</option>
         </select>
-        <button class="btn btn-primary" id="openPostModal">+ Share Victory Stat</button>
+        <button class="btn btn-primary" id="openPostModal">+ Share Moment</button>
       </div>
     </div>
   </header>
 
   <main>
-    <div class="banner">
-      <div>
-        <strong>Interactive Local Preview</strong> ·
-        <span>Showing seeded demo Cricket &amp; Football clubs (in-memory; resets on server restart).</span>
-      </div>
-      <a href="/docs" target="_blank" rel="noopener">API Docs →</a>
+    <div class="loop-strip">
+      <div class="loop-step"><strong>1. Predict (+10 XP)</strong><span>1-tap match-day polls inside your club</span></div>
+      <div class="loop-step"><strong>2. Share Proof (+25 XP)</strong><span>Stadium photo, ≤2 min clip link + stats</span></div>
+      <div class="loop-step"><strong>3. Debate &amp; Rank (+5 XP)</strong><span>Comments &amp; likes climb the Club Leaderboard</span></div>
     </div>
 
     <div class="tabs">
       <div class="tab-group">
         <button class="tab active" data-tab="feed">Home Feed</button>
         <button class="tab" data-tab="clubs">Fan Clubs</button>
+        <button class="tab" data-tab="polls">Match Polls</button>
+        <button class="tab" data-tab="leaderboard">Leaderboard</button>
         <button class="tab" data-tab="saved">Saved (<span id="savedCount">0</span>)</button>
       </div>
       <div class="tab-group" id="sportFilters">
-        <button class="chip active" data-sport="">All Sports</button>
+        <button class="chip" data-sport="">All Sports</button>
         <button class="chip" data-sport="cricket">Cricket</button>
         <button class="chip" data-sport="football">Football</button>
       </div>
@@ -310,38 +439,44 @@ ARENACLUB_HTML = """<!doctype html>
 
   <div class="modal-backdrop" id="postModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <form class="modal" id="postForm">
-      <h2 id="modalTitle" style="margin:0;font-size:1.15rem;">Share Victory Stat</h2>
+      <h2 id="modalTitle" style="margin:0;font-size:1.15rem;">Share Fan Moment &amp; Victory Stat</h2>
       <div class="field">
         <label for="postClub">Fan Club</label>
         <select id="postClub" required></select>
       </div>
       <div class="field">
-        <label for="postHeadline">Match moment headline</label>
-        <textarea id="postHeadline" rows="2" minlength="3" maxlength="240" placeholder="e.g. Century off 58 balls seals a dramatic chase!" required></textarea>
+        <label for="postHeadline">Headline</label>
+        <textarea id="postHeadline" rows="2" minlength="3" maxlength="240" placeholder="e.g. Electric stadium roar after the winning six!" required></textarea>
       </div>
       <div class="two-col">
         <div class="field">
-          <label for="statKey1">Stat label</label>
-          <input id="statKey1" placeholder="runs" maxlength="40" />
+          <label for="mediaType">Media attachment (v1)</label>
+          <select id="mediaType">
+            <option value="none">Stat card only</option>
+            <option value="image">Image (https URL)</option>
+            <option value="video_link">Fan clip link (≤ 2 min)</option>
+          </select>
         </div>
         <div class="field">
-          <label for="statVal1">Value</label>
-          <input id="statVal1" placeholder="102" maxlength="64" />
+          <label for="mediaDuration">Clip duration (sec, max 120)</label>
+          <input id="mediaDuration" type="number" min="1" max="120" placeholder="45" />
         </div>
       </div>
+      <div class="field">
+        <label for="mediaUrl">Media URL (optional — https://...)</label>
+        <input id="mediaUrl" type="url" placeholder="https://example.com/stadium-moment.jpg" />
+      </div>
+      <div class="field">
+        <label for="mediaCaption">Moment caption (optional)</label>
+        <input id="mediaCaption" maxlength="160" placeholder="Gate 4 stand — last over thriller" />
+      </div>
       <div class="two-col">
-        <div class="field">
-          <label for="statKey2">Second stat (optional)</label>
-          <input id="statKey2" placeholder="strike_rate" maxlength="40" />
-        </div>
-        <div class="field">
-          <label for="statVal2">Value</label>
-          <input id="statVal2" placeholder="175.8" maxlength="64" />
-        </div>
+        <div class="field"><label for="statKey1">Stat label</label><input id="statKey1" placeholder="runs" maxlength="40" /></div>
+        <div class="field"><label for="statVal1">Value</label><input id="statVal1" placeholder="102" maxlength="64" /></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
         <button type="button" class="btn" id="closePostModal">Cancel</button>
-        <button type="submit" class="btn btn-primary">Publish Post</button>
+        <button type="submit" class="btn btn-primary">Publish (+25 XP)</button>
       </div>
     </form>
   </div>
@@ -350,13 +485,17 @@ ARENACLUB_HTML = """<!doctype html>
 
   <script>
     const state = {
-      userId: "demo_user",
+      userId: "fan_cricket",
       tab: "feed",
-      sport: "",
+      sport: "cricket",
       clubs: [],
+      allClubs: [],
       feedItems: [],
+      polls: [],
+      leaderboard: [],
       followedIds: new Set(),
       saved: new Map(),
+      openComments: new Map(),
     };
 
     const $ = (id) => document.getElementById(id);
@@ -370,16 +509,29 @@ ARENACLUB_HTML = """<!doctype html>
         .replace(/'/g, "&#39;");
     }
 
+    function fmtDuration(sec) {
+      if (!sec) return "";
+      const m = Math.floor(sec / 60);
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s} / 2:00`;
+    }
+
     function showToast(msg) {
       const el = $("toast");
       el.textContent = msg;
       el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 2400);
+      setTimeout(() => el.classList.remove("show"), 2600);
     }
 
     function clubName(clubId) {
-      const found = state.clubs.find((c) => c.club_id === clubId);
+      const found = state.allClubs.find((c) => c.club_id === clubId);
       return found ? found.name : clubId;
+    }
+
+    function syncSportChips() {
+      document.querySelectorAll("[data-sport]").forEach((el) => {
+        el.classList.toggle("active", el.dataset.sport === state.sport);
+      });
     }
 
     async function api(path, options) {
@@ -394,15 +546,27 @@ ARENACLUB_HTML = """<!doctype html>
       return res.json();
     }
 
-    async function loadAll() {
+    async function loadAll(applyPreferredSport = false) {
       try {
-        const [clubData, feedData] = await Promise.all([
+        const feedData = await api(`/v1/feed?user_id=${encodeURIComponent(state.userId)}&limit=30`);
+        if (applyPreferredSport) {
+          state.sport = feedData.preferred_sport || "";
+          syncSportChips();
+        }
+        const sportQuery = state.sport ? `&sport=${encodeURIComponent(state.sport)}` : "";
+        const [allClubData, filteredClubs, pollData, lbData] = await Promise.all([
           api("/v1/clubs"),
-          api(`/v1/feed?user_id=${encodeURIComponent(state.userId)}&limit=30`),
+          api(state.sport ? `/v1/clubs?sport=${encodeURIComponent(state.sport)}` : "/v1/clubs"),
+          api(`/v1/polls?user_id=${encodeURIComponent(state.userId)}${sportQuery}`),
+          api(state.sport ? `/v1/leaderboard?sport=${encodeURIComponent(state.sport)}&limit=10` : "/v1/leaderboard?limit=10"),
         ]);
-        state.clubs = clubData.clubs;
+        state.allClubs = allClubData.clubs;
+        state.clubs = filteredClubs.clubs;
         state.feedItems = feedData.items;
         state.followedIds = new Set(feedData.followed_club_ids);
+        state.polls = pollData.polls;
+        state.leaderboard = lbData.entries;
+        updateXpPill();
         renderClubOptions();
         render();
       } catch (err) {
@@ -410,10 +574,39 @@ ARENACLUB_HTML = """<!doctype html>
       }
     }
 
+    function updateXpPill() {
+      const me = state.leaderboard.find((e) => e.user_id === state.userId);
+      $("xpPill").textContent = me ? `${me.xp} XP · ${me.streak_days}d streak · #${me.rank}` : "0 XP · Rookie";
+    }
+
     function renderClubOptions() {
-      $("postClub").innerHTML = state.clubs
+      const list = state.clubs.length ? state.clubs : state.allClubs;
+      $("postClub").innerHTML = list
         .map((c) => `<option value="${esc(c.club_id)}">${esc(c.name)} (${esc(c.sport)})</option>`)
         .join("");
+    }
+
+    function renderMediaFrame(post) {
+      if (post.media_type === "none" && !post.media_caption) return "";
+      const sportClass = post.sport === "cricket" ? "media-cricket" : "media-football";
+      const hasUrl = post.media_url && (post.media_url.startsWith("https://") || post.media_url.startsWith("http://"));
+      const imgTag = post.media_type === "image" && hasUrl ? `<img src="${esc(post.media_url)}" alt="${esc(post.headline)}" loading="lazy" />` : "";
+      const playTag = post.media_type === "video_link" ? `<div class="play-center">▶</div>` : "";
+      const label = post.media_type === "video_link"
+        ? `FAN CLIP · ${fmtDuration(post.media_duration_seconds || 45)}`
+        : "FAN PHOTO";
+      const linkHtml = post.media_type === "video_link" && hasUrl
+        ? `<a href="${esc(post.media_url)}" target="_blank" rel="noopener" class="media-badge">Open Link ↗</a>`
+        : `<span class="media-badge">${esc(label)}</span>`;
+      return `
+        <div class="media-frame ${sportClass}">
+          ${imgTag}
+          ${playTag}
+          <div class="media-overlay">
+            <span style="font-size:0.84rem;color:#e8f1ff;">${esc(post.media_caption || "Stadium fan moment")}</span>
+            ${linkHtml}
+          </div>
+        </div>`;
     }
 
     function renderPostCard(post, reasonLabel) {
@@ -425,24 +618,39 @@ ARENACLUB_HTML = """<!doctype html>
             .join("")}</div>`
         : "";
       const sportClass = post.sport === "cricket" ? "pill-cricket" : "pill-football";
+      const comments = state.openComments.get(post.post_id);
+      const commentsHtml = comments
+        ? `<div class="comments-box">
+            ${comments.length
+              ? comments.map((c) => `<div class="comment-row"><strong>${esc(c.author_id)}:</strong> ${esc(c.body)}</div>`).join("")
+              : `<div class="meta">No comments yet — start the debate!</div>`}
+            <form class="comment-form" data-comment-form="${esc(post.post_id)}">
+              <input placeholder="Add your match take (+5 XP)..." maxlength="400" required />
+              <button class="btn btn-primary" type="submit">Send</button>
+            </form>
+          </div>`
+        : "";
       return `
         <article class="card">
           <div class="card-top">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <span class="pill ${sportClass}">${esc(post.sport)}</span>
-              <span class="meta">${esc(clubName(post.club_id))}</span>
+              <span class="meta">${esc(clubName(post.club_id))} · @${esc(post.author_id)}</span>
             </div>
             <span class="pill pill-reason">${esc(reasonLabel)}</span>
           </div>
           <h3 class="headline">${esc(post.headline)}</h3>
+          ${renderMediaFrame(post)}
           ${statsHtml}
           <div class="actions">
             <div class="actions-left">
               <button class="btn" data-like="${esc(post.post_id)}">♥ ${esc(post.likes)}</button>
+              <button class="btn" data-toggle-comments="${esc(post.post_id)}">💬 Debate</button>
               <button class="btn" data-share="${esc(post.headline)}">Share</button>
             </div>
             <button class="btn" data-save="${esc(post.post_id)}">${isSaved ? "★ Saved" : "☆ Save"}</button>
           </div>
+          ${commentsHtml}
         </article>`;
     }
 
@@ -451,21 +659,15 @@ ARENACLUB_HTML = """<!doctype html>
       const root = $("content");
 
       if (state.tab === "feed") {
-        const items = state.sport
-          ? state.feedItems.filter((item) => item.post.sport === state.sport)
-          : state.feedItems;
-        if (!items.length) {
-          root.innerHTML = `<div class="card empty">No posts for this filter yet. Share the first victory stat!</div>`;
-          return;
-        }
-        root.innerHTML = `<div class="grid">${items
-          .map((item) => renderPostCard(item.post, item.reason.replace(/_/g, " ")))
-          .join("")}</div>`;
+        const items = state.sport ? state.feedItems.filter((it) => it.post.sport === state.sport) : state.feedItems;
+        root.innerHTML = items.length
+          ? `<div class="grid">${items.map((it) => renderPostCard(it.post, it.reason.replace(/_/g, " "))).join("")}</div>`
+          : `<div class="card empty">No posts for this sport yet. Share the first fan moment!</div>`;
       } else if (state.tab === "clubs") {
-        const clubs = state.sport
-          ? state.clubs.filter((c) => c.sport === state.sport)
-          : state.clubs;
-        root.innerHTML = `<div class="grid grid-clubs">${clubs
+        const note = state.sport
+          ? `<div class="meta" style="margin-bottom:10px;">Showing <strong>${esc(state.sport.toUpperCase())}</strong> clubs matched to your fan profile. Switch chip above to explore all sports.</div>`
+          : "";
+        root.innerHTML = note + `<div class="grid grid-clubs">${state.clubs
           .map((c) => {
             const following = state.followedIds.has(c.club_id);
             const sportClass = c.sport === "cricket" ? "pill-cricket" : "pill-football";
@@ -486,6 +688,54 @@ ARENACLUB_HTML = """<!doctype html>
               </article>`;
           })
           .join("")}</div>`;
+      } else if (state.tab === "polls") {
+        root.innerHTML = state.polls.length
+          ? `<div class="grid">${state.polls.map((poll) => {
+              const sportClass = poll.sport === "cricket" ? "pill-cricket" : "pill-football";
+              const opts = poll.options.map((opt, idx) => {
+                const count = poll.counts[idx] || 0;
+                const pct = poll.total_votes > 0 ? Math.round((count / poll.total_votes) * 100) : 0;
+                const selected = poll.user_vote === idx ? "selected" : "";
+                return `
+                  <button class="poll-option ${selected}" data-poll="${esc(poll.poll_id)}" data-opt="${idx}">
+                    <div class="poll-bar" style="width:${poll.user_vote !== null ? pct : 0}%;"></div>
+                    <span>${poll.user_vote === idx ? "✓ " : ""}${esc(opt)}</span>
+                    <span class="meta">${poll.user_vote !== null ? `${pct}% (${count})` : "Vote"}</span>
+                  </button>`;
+              }).join("");
+              return `
+                <article class="card">
+                  <div class="card-top">
+                    <span class="pill ${sportClass}">${esc(poll.sport)} · ${esc(clubName(poll.club_id))}</span>
+                    <span class="pill pill-gold">${esc(poll.closes_label)}</span>
+                  </div>
+                  <h3 class="headline">${esc(poll.question)}</h3>
+                  <div class="grid" style="gap:8px;">${opts}</div>
+                  <div class="meta">${esc(poll.total_votes)} votes · +10 Club XP for predicting</div>
+                </article>`;
+            }).join("")}</div>`
+          : `<div class="card empty">No active polls for this sport right now.</div>`;
+      } else if (state.tab === "leaderboard") {
+        root.innerHTML = `
+          <div class="card">
+            <h3 class="headline">Top Fans Leaderboard</h3>
+            <div class="meta">XP = Posts (+25) · Poll Predictions (+10) · Comments (+5) · Likes Received (+2)</div>
+            <div class="grid" style="gap:8px;margin-top:6px;">
+              ${state.leaderboard.map((e) => `
+                <div class="lb-row">
+                  <div class="lb-rank">#${esc(e.rank)}</div>
+                  <div>
+                    <strong>@${esc(e.user_id)}</strong>
+                    <div class="meta">${esc(e.posts_count)} posts · ${esc(e.votes_count)} votes · ${esc(e.comments_count)} comments</div>
+                  </div>
+                  <span class="pill pill-gold">${esc(e.badge)}</span>
+                  <div style="text-align:right;">
+                    <div style="font-weight:800;color:var(--cyan);">${esc(e.xp)} XP</div>
+                    <div class="meta">${esc(e.streak_days)}d streak</div>
+                  </div>
+                </div>`).join("")}
+            </div>
+          </div>`;
       } else {
         const saved = Array.from(state.saved.values());
         root.innerHTML = saved.length
@@ -506,10 +756,9 @@ ARENACLUB_HTML = """<!doctype html>
 
       const sportBtn = event.target.closest("[data-sport]");
       if (sportBtn) {
-        document.querySelectorAll("[data-sport]").forEach((el) => el.classList.remove("active"));
-        sportBtn.classList.add("active");
         state.sport = sportBtn.dataset.sport;
-        render();
+        syncSportChips();
+        await loadAll(false);
         return;
       }
 
@@ -521,13 +770,23 @@ ARENACLUB_HTML = """<!doctype html>
           state.feedItems = state.feedItems.map((it) =>
             it.post.post_id === postId ? { ...it, post: { ...it.post, likes: updated.likes } } : it
           );
-          if (state.saved.has(postId)) {
-            state.saved.set(postId, { ...state.saved.get(postId), likes: updated.likes });
-          }
           render();
         } catch (err) {
           showToast("Like failed: " + err.message);
         }
+        return;
+      }
+
+      const cmtBtn = event.target.closest("[data-toggle-comments]");
+      if (cmtBtn) {
+        const postId = cmtBtn.dataset.toggleComments;
+        if (state.openComments.has(postId)) {
+          state.openComments.delete(postId);
+        } else {
+          const res = await api(`/v1/posts/${encodeURIComponent(postId)}/comments`);
+          state.openComments.set(postId, res.comments);
+        }
+        render();
         return;
       }
 
@@ -565,23 +824,56 @@ ARENACLUB_HTML = """<!doctype html>
             method: "POST",
             body: JSON.stringify({ user_id: state.userId }),
           });
-          state.followedIds = new Set(res.followed_club_ids);
-          state.clubs = state.clubs.map((c) =>
-            c.club_id === res.club_id ? { ...c, follower_count: res.follower_count } : c
-          );
           showToast(res.already_following ? "Already following club" : `Following ${clubName(clubId)}!`);
-          const feedData = await api(`/v1/feed?user_id=${encodeURIComponent(state.userId)}&limit=30`);
-          state.feedItems = feedData.items;
-          render();
+          await loadAll(false);
         } catch (err) {
           showToast("Follow failed: " + err.message);
+        }
+        return;
+      }
+
+      const pollBtn = event.target.closest("[data-poll]");
+      if (pollBtn) {
+        try {
+          const res = await api(`/v1/polls/${encodeURIComponent(pollBtn.dataset.poll)}/vote`, {
+            method: "POST",
+            body: JSON.stringify({ user_id: state.userId, option_index: Number(pollBtn.dataset.opt) }),
+          });
+          showToast(res.already_voted ? "Already voted on this poll" : `Vote locked! +${res.xp_awarded} XP`);
+          await loadAll(false);
+        } catch (err) {
+          showToast("Vote failed: " + err.message);
+        }
+      }
+    });
+
+    document.addEventListener("submit", async (event) => {
+      const cmtForm = event.target.closest("[data-comment-form]");
+      if (cmtForm) {
+        event.preventDefault();
+        const postId = cmtForm.dataset.commentForm;
+        const input = cmtForm.querySelector("input");
+        const body = input.value.trim();
+        if (!body) return;
+        try {
+          await api(`/v1/posts/${encodeURIComponent(postId)}/comments`, {
+            method: "POST",
+            body: JSON.stringify({ author_id: state.userId, body }),
+          });
+          const res = await api(`/v1/posts/${encodeURIComponent(postId)}/comments`);
+          state.openComments.set(postId, res.comments);
+          showToast("Comment posted! +5 XP");
+          await loadAll(false);
+        } catch (err) {
+          showToast("Comment failed: " + err.message);
         }
       }
     });
 
     $("userSelect").addEventListener("change", (e) => {
       state.userId = e.target.value;
-      loadAll();
+      state.openComments.clear();
+      loadAll(true);
     });
 
     $("openPostModal").addEventListener("click", () => $("postModal").classList.add("open"));
@@ -592,19 +884,22 @@ ARENACLUB_HTML = """<!doctype html>
 
     $("postForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const clubId = $("postClub").value;
-      const club = state.clubs.find((c) => c.club_id === clubId);
+      const club = state.allClubs.find((c) => c.club_id === $("postClub").value);
       if (!club) return;
 
       const stats = {};
-      for (const [kId, vId] of [["statKey1", "statVal1"], ["statKey2", "statVal2"]]) {
-        const k = $(kId).value.trim();
-        const rawV = $(vId).value.trim();
-        if (k && rawV) {
-          const num = Number(rawV);
-          stats[k] = Number.isFinite(num) && rawV !== "" ? num : rawV;
-        }
+      const k = $("statKey1").value.trim();
+      const rawV = $("statVal1").value.trim();
+      if (k && rawV) {
+        const num = Number(rawV);
+        stats[k] = Number.isFinite(num) ? num : rawV;
       }
+
+      const mediaType = $("mediaType").value;
+      const mediaUrl = $("mediaUrl").value.trim() || null;
+      const mediaCaption = $("mediaCaption").value.trim() || null;
+      const rawDur = $("mediaDuration").value.trim();
+      const mediaDuration = rawDur ? Number(rawDur) : null;
 
       try {
         await api("/v1/posts", {
@@ -616,20 +911,25 @@ ARENACLUB_HTML = """<!doctype html>
             headline: $("postHeadline").value.trim(),
             stats,
             tags: [club.sport, club.club_id],
+            media_type: mediaType,
+            media_url: mediaUrl,
+            media_caption: mediaCaption,
+            media_duration_seconds: mediaDuration,
           }),
         });
         $("postForm").reset();
         $("postModal").classList.remove("open");
         state.tab = "feed";
         document.querySelectorAll("[data-tab]").forEach((el) => el.classList.toggle("active", el.dataset.tab === "feed"));
-        showToast("Victory stat published!");
-        await loadAll();
+        showToast("Moment published! +25 XP");
+        await loadAll(false);
       } catch (err) {
         showToast("Could not post: " + err.message);
       }
     });
 
-    loadAll();
+    syncSportChips();
+    loadAll(true);
   </script>
 </body>
 </html>

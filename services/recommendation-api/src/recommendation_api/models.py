@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SportType = Literal["cricket", "football"]
+MediaType = Literal["none", "image", "video_link"]
 StatValue = int | float | str | bool
 FeedReason = Literal["followed_club", "followed_athlete", "trending"]
 
@@ -16,6 +17,7 @@ MAX_STAT_KEY_LEN = 40
 MAX_STAT_STR_LEN = 64
 MAX_TAGS_COUNT = 10
 MAX_TAG_LEN = 32
+MAX_MEDIA_DURATION_SECONDS = 120
 
 
 class RecommendationRequest(BaseModel):
@@ -75,7 +77,7 @@ class ClubListResponse(BaseModel):
 
 
 class PostCreateRequest(BaseModel):
-    """Validated request body for sharing a fan victory-stat post.
+    """Validated request body for sharing a fan victory-stat or media post.
 
     Attributes:
         author_id: Unique fan or creator identifier.
@@ -84,6 +86,10 @@ class PostCreateRequest(BaseModel):
         headline: Short match moment or victory-stat headline.
         stats: Bounded dict (``<= 10`` entries) of scalar stat key/value pairs.
         tags: Optional discovery tags (``<= 10`` entries, deduplicated).
+        media_type: ``none``, ``image``, or ``video_link`` (external clip link).
+        media_url: Optional ``https://`` or ``http://`` media URL.
+        media_caption: Optional short caption describing the fan moment.
+        media_duration_seconds: Clip duration capped at ``120`` seconds (2 mins).
     """
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -94,6 +100,21 @@ class PostCreateRequest(BaseModel):
     headline: str = Field(..., min_length=3, max_length=240)
     stats: dict[str, StatValue] = Field(default_factory=dict)
     tags: list[str] = Field(default_factory=list)
+    media_type: MediaType = "none"
+    media_url: str | None = Field(default=None, max_length=512)
+    media_caption: str | None = Field(default=None, max_length=160)
+    media_duration_seconds: int | None = Field(default=None, ge=1, le=MAX_MEDIA_DURATION_SECONDS)
+
+    @field_validator("media_url")
+    @classmethod
+    def validate_media_url(cls, value: str | None) -> str | None:
+        """Allows only safe http(s) URLs to prevent javascript:/data: injection."""
+        if value is None or not value.strip():
+            return None
+        cleaned = value.strip()
+        if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+            raise ValueError("media_url must start with https:// or http://.")
+        return cleaned
 
     @field_validator("stats")
     @classmethod
@@ -134,7 +155,7 @@ class PostCreateRequest(BaseModel):
 
 
 class PostResponse(BaseModel):
-    """Serialized victory-stat post."""
+    """Serialized victory-stat and fan-moment post."""
 
     post_id: str
     author_id: str
@@ -145,6 +166,10 @@ class PostResponse(BaseModel):
     tags: list[str]
     likes: int
     created_at: str
+    media_type: MediaType = "none"
+    media_url: str | None = None
+    media_caption: str | None = None
+    media_duration_seconds: int | None = None
 
 
 class ClubPostsResponse(BaseModel):
@@ -195,3 +220,90 @@ class FeedResponse(BaseModel):
     items: list[FeedItem]
     source: Literal["personalized", "popular_fallback"]
     followed_club_ids: list[str]
+    preferred_sport: SportType | None = None
+
+
+class CommentCreateRequest(BaseModel):
+    """Payload for posting a comment on a victory-stat post."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    author_id: str = Field(..., min_length=1, max_length=128)
+    body: str = Field(..., min_length=1, max_length=400)
+
+
+class CommentResponse(BaseModel):
+    """Serialized comment entry."""
+
+    comment_id: str
+    post_id: str
+    author_id: str
+    body: str
+    created_at: str
+
+
+class CommentListResponse(BaseModel):
+    """Comments attached to a post."""
+
+    post_id: str
+    comments: list[CommentResponse]
+    total: int
+
+
+class PollVoteRequest(BaseModel):
+    """Payload for voting on a match-day poll."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    user_id: str = Field(..., min_length=1, max_length=128)
+    option_index: int = Field(..., ge=0, le=9)
+
+
+class PollResponse(BaseModel):
+    """Serialized match-day poll with counts and caller selection."""
+
+    poll_id: str
+    club_id: str
+    sport: SportType
+    question: str
+    options: list[str]
+    counts: list[int]
+    total_votes: int
+    closes_label: str
+    user_vote: int | None = None
+
+
+class PollListResponse(BaseModel):
+    """Active match-day polls payload."""
+
+    polls: list[PollResponse]
+    total: int
+
+
+class PollVoteResponse(BaseModel):
+    """Confirmation payload returned after voting on a poll."""
+
+    poll: PollResponse
+    already_voted: bool
+    xp_awarded: int
+
+
+class LeaderboardEntryResponse(BaseModel):
+    """Single ranked fan on the ArenaClub leaderboard."""
+
+    rank: int
+    user_id: str
+    preferred_sport: SportType | None = None
+    xp: int
+    streak_days: int
+    posts_count: int
+    votes_count: int
+    comments_count: int
+    badge: str
+
+
+class LeaderboardResponse(BaseModel):
+    """Ranked ArenaClub fan leaderboard payload."""
+
+    entries: list[LeaderboardEntryResponse]
+    sport_filter: SportType | None = None

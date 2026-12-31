@@ -333,6 +333,89 @@ class TestArenaClubApi(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_media_validation_comments_polls_leaderboard_and_sport_autofill(self) -> None:
+        app = create_app(Settings(allow_sample_data=True))
+
+        async def run() -> None:
+            async with app.router.lifespan_context(app):
+                # fan_cricket auto-filters /v1/clubs to cricket only
+                st, clubs, _ = await _asgi_request(app, "GET", "/v1/clubs", "user_id=fan_cricket")
+                self.assertEqual(st, 200)
+                self.assertEqual(clubs["sport_filter"], "cricket")
+                self.assertTrue(all(c["sport"] == "cricket" for c in clubs["clubs"]))
+
+                # Reject clips longer than 2 minutes (120s) and non-http(s) media URLs
+                too_long = json.dumps({
+                    "author_id": "fan_cricket",
+                    "club_id": "cricket_mumbai_strikers",
+                    "sport": "cricket",
+                    "headline": "Too long clip test",
+                    "media_type": "video_link",
+                    "media_duration_seconds": 180,
+                }).encode("utf-8")
+                st, _, _ = await _asgi_request(app, "POST", "/v1/posts", body=too_long)
+                self.assertEqual(st, 422)
+
+                bad_url = json.dumps({
+                    "author_id": "fan_cricket",
+                    "club_id": "cricket_mumbai_strikers",
+                    "sport": "cricket",
+                    "headline": "Unsafe URL test",
+                    "media_type": "image",
+                    "media_url": "javascript:alert(1)",
+                }).encode("utf-8")
+                st, _, _ = await _asgi_request(app, "POST", "/v1/posts", body=bad_url)
+                self.assertEqual(st, 422)
+
+                # Valid <=120s media post succeeds
+                ok_post = json.dumps({
+                    "author_id": "fan_cricket",
+                    "club_id": "cricket_mumbai_strikers",
+                    "sport": "cricket",
+                    "headline": "Stadium roar after final ball win",
+                    "media_type": "video_link",
+                    "media_url": "https://example.com/clip",
+                    "media_duration_seconds": 90,
+                    "stats": {"runs": 18},
+                }).encode("utf-8")
+                st, created, _ = await _asgi_request(app, "POST", "/v1/posts", body=ok_post)
+                self.assertEqual(st, 201)
+                self.assertEqual(created["media_duration_seconds"], 90)
+                pid = created["post_id"]
+
+                # Comments (+5 XP)
+                st, cmt, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    f"/v1/posts/{pid}/comments",
+                    body=json.dumps({"author_id": "fan_cricket", "body": "What a finish!"}).encode("utf-8"),
+                )
+                self.assertEqual(st, 201)
+                st, cmt_list, _ = await _asgi_request(app, "GET", f"/v1/posts/{pid}/comments")
+                self.assertEqual(st, 200)
+                self.assertEqual(cmt_list["total"], 1)
+
+                # Poll vote (+10 XP once; idempotent second vote awards 0 XP)
+                st, polls, _ = await _asgi_request(app, "GET", "/v1/polls", "user_id=fan_cricket")
+                self.assertEqual(st, 200)
+                poll_id = polls["polls"][0]["poll_id"]
+                vote_body = json.dumps({"user_id": "fan_cricket", "option_index": 0}).encode("utf-8")
+                st, v1, _ = await _asgi_request(app, "POST", f"/v1/polls/{poll_id}/vote", body=vote_body)
+                self.assertEqual(st, 200)
+                self.assertEqual(v1["xp_awarded"], 10)
+                st, v2, _ = await _asgi_request(app, "POST", f"/v1/polls/{poll_id}/vote", body=vote_body)
+                self.assertEqual(st, 200)
+                self.assertTrue(v2["already_voted"])
+                self.assertEqual(v2["xp_awarded"], 0)
+
+                # Leaderboard reflects live XP (5 seeded comment + 25 post + 5 comment + 10 vote = 45 XP)
+                st, lb, _ = await _asgi_request(app, "GET", "/v1/leaderboard", "sport=cricket&limit=10")
+                self.assertEqual(st, 200)
+                entry = next(e for e in lb["entries"] if e["user_id"] == "fan_cricket")
+                self.assertEqual(entry["xp"], 45)
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

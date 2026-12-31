@@ -13,18 +13,33 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
 from .club_store import ClubStore, PostSnapshot, build_default_club_store
+from .engagement_store import (
+    XP_PER_POLL_VOTE,
+    EngagementStore,
+    PollSnapshot,
+    build_default_engagement_store,
+)
 from .web_ui import ARENACLUB_HTML
 from .config import Settings
 from .models import (
     ClubListResponse,
     ClubPostsResponse,
     ClubSummary,
+    CommentCreateRequest,
+    CommentListResponse,
+    CommentResponse,
     FeedItem,
     FeedResponse,
     FollowClubRequest,
     FollowClubResponse,
     HealthResponse,
+    LeaderboardEntryResponse,
+    LeaderboardResponse,
     LikeResponse,
+    PollListResponse,
+    PollResponse,
+    PollVoteRequest,
+    PollVoteResponse,
     PostCreateRequest,
     PostResponse,
     RecommendationRequest,
@@ -67,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             max_users=cfg.max_users_follows,
             max_follows_per_user=cfg.max_follows_per_user,
         )
+        app.state.engagement_store = build_default_engagement_store()
         yield
 
     app = FastAPI(
@@ -118,6 +134,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail="Club store not ready.")
         return store
 
+    def _get_engagement_store(request: Request) -> EngagementStore:
+        store: EngagementStore | None = getattr(request.app.state, "engagement_store", None)
+        if store is None:
+            raise HTTPException(status_code=503, detail="Engagement store not ready.")
+        return store
+
+    def _serialize_poll(poll: PollSnapshot) -> PollResponse:
+        return PollResponse(
+            poll_id=poll.poll_id,
+            club_id=poll.club_id,
+            sport=poll.sport,
+            question=poll.question,
+            options=list(poll.options),
+            counts=list(poll.counts),
+            total_votes=poll.total_votes,
+            closes_label=poll.closes_label,
+            user_vote=poll.user_vote,
+        )
+
     def _serialize_post(post: PostSnapshot) -> PostResponse:
         return PostResponse(
             post_id=post.post_id,
@@ -129,6 +164,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             tags=list(post.tags),
             likes=post.likes,
             created_at=post.created_at,
+            media_type=post.media_type,
+            media_url=post.media_url,
+            media_caption=post.media_caption,
+            media_duration_seconds=post.media_duration_seconds,
         )
 
     @app.get("/healthz", response_model=HealthResponse, tags=["ops"])
@@ -206,18 +245,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def list_clubs(
         request: Request,
         sport: SportType | None = Query(default=None),
+        user_id: str | None = Query(default=None, min_length=1, max_length=128),
     ) -> ClubListResponse:
-        """Lists ArenaClub fan clubs with live follower and post counts.
-
-        Args:
-            request: Current HTTP request carrying application state.
-            sport: Optional sport filter (``cricket`` or ``football``).
-
-        Returns:
-            Club list ordered by follower count descending.
-        """
+        """Lists ArenaClub fan clubs filtered by explicit sport or user preference."""
         store = _get_club_store(request)
-        snapshots = store.list_clubs(sport=sport)
+        effective_sport = sport
+        if effective_sport is None and user_id:
+            effective_sport = _get_engagement_store(request).preferred_sport(user_id)
+        snapshots = store.list_clubs(sport=effective_sport)
         clubs = [
             ClubSummary(
                 club_id=c.club_id,
@@ -231,7 +266,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             for c in snapshots
         ]
-        return ClubListResponse(clubs=clubs, total=len(clubs), sport_filter=sport)
+        return ClubListResponse(clubs=clubs, total=len(clubs), sport_filter=effective_sport)
 
     @app.get("/v1/clubs/{club_id}/posts", response_model=ClubPostsResponse, tags=["clubs"])
     def list_club_posts(
@@ -283,6 +318,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 headline=payload.headline,
                 stats=payload.stats,
                 tags=payload.tags,
+                media_type=payload.media_type,
+                media_url=payload.media_url,
+                media_caption=payload.media_caption,
+                media_duration_seconds=payload.media_duration_seconds,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"Club not found: {payload.club_id}") from exc
@@ -378,12 +417,100 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             FeedItem(post=_serialize_post(entry.post), reason=entry.reason, score=entry.score)
             for entry in entries
         ]
+        preferred_sport = _get_engagement_store(request).preferred_sport(resolved_user)
         return FeedResponse(
             user_id=resolved_user,
             items=items,
             source=source,
             followed_club_ids=followed_club_ids,
+            preferred_sport=preferred_sport,
         )
+
+    @app.get("/v1/posts/{post_id}/comments", response_model=CommentListResponse, tags=["engagement"])
+    def list_comments(request: Request, post_id: str) -> CommentListResponse:
+        """Lists match-day debate comments for a post ordered oldest first."""
+        if not _get_club_store(request).has_post(post_id):
+            raise HTTPException(status_code=404, detail=f"Post not found: {post_id}")
+        rows = _get_engagement_store(request).list_comments(post_id)
+        comments = [
+            CommentResponse(
+                comment_id=r.comment_id,
+                post_id=r.post_id,
+                author_id=r.author_id,
+                body=r.body,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
+        return CommentListResponse(post_id=post_id, comments=comments, total=len(comments))
+
+    @app.post("/v1/posts/{post_id}/comments", response_model=CommentResponse, status_code=201, tags=["engagement"])
+    def create_comment(request: Request, post_id: str, payload: CommentCreateRequest) -> CommentResponse:
+        """Adds a comment to a victory-stat post and awards +5 Club XP."""
+        if not _get_club_store(request).has_post(post_id):
+            raise HTTPException(status_code=404, detail=f"Post not found: {post_id}")
+        record = _get_engagement_store(request).add_comment(post_id, payload.author_id, payload.body)
+        return CommentResponse(
+            comment_id=record.comment_id,
+            post_id=record.post_id,
+            author_id=record.author_id,
+            body=record.body,
+            created_at=record.created_at,
+        )
+
+    @app.get("/v1/polls", response_model=PollListResponse, tags=["engagement"])
+    def list_polls(
+        request: Request,
+        sport: SportType | None = Query(default=None),
+        user_id: str | None = Query(default=None, min_length=1, max_length=128),
+    ) -> PollListResponse:
+        """Lists active match-day polls/predictions."""
+        eng = _get_engagement_store(request)
+        effective_sport = sport if sport is not None else (eng.preferred_sport(user_id) if user_id else None)
+        polls = [_serialize_poll(p) for p in eng.list_polls(sport=effective_sport, user_id=user_id)]
+        return PollListResponse(polls=polls, total=len(polls))
+
+    @app.post("/v1/polls/{poll_id}/vote", response_model=PollVoteResponse, tags=["engagement"])
+    def vote_poll(request: Request, poll_id: str, payload: PollVoteRequest) -> PollVoteResponse:
+        """Records a single idempotent vote per fan and awards +10 Club XP."""
+        try:
+            snap, already_voted = _get_engagement_store(request).vote_poll(
+                poll_id, payload.user_id, payload.option_index
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Poll not found: {poll_id}") from exc
+        except IndexError as exc:
+            raise HTTPException(status_code=400, detail="Invalid poll option index.") from exc
+        return PollVoteResponse(
+            poll=_serialize_poll(snap),
+            already_voted=already_voted,
+            xp_awarded=0 if already_voted else XP_PER_POLL_VOTE,
+        )
+
+    @app.get("/v1/leaderboard", response_model=LeaderboardResponse, tags=["engagement"])
+    def get_leaderboard(
+        request: Request,
+        sport: SportType | None = Query(default=None),
+        limit: int = Query(default=10, ge=1, le=50),
+    ) -> LeaderboardResponse:
+        """Returns Top Fans ranked by live Club XP and streak."""
+        post_stats = _get_club_store(request).post_stats_by_author(sport=sport)
+        rows = _get_engagement_store(request).build_leaderboard(post_stats, sport=sport, limit=limit)
+        entries = [
+            LeaderboardEntryResponse(
+                rank=r.rank,
+                user_id=r.user_id,
+                preferred_sport=r.preferred_sport,
+                xp=r.xp,
+                streak_days=r.streak_days,
+                posts_count=r.posts_count,
+                votes_count=r.votes_count,
+                comments_count=r.comments_count,
+                badge=r.badge,
+            )
+            for r in rows
+        ]
+        return LeaderboardResponse(entries=entries, sport_filter=sport)
 
     @app.get("/app", response_class=HTMLResponse, include_in_schema=False)
     def web_app() -> HTMLResponse:
