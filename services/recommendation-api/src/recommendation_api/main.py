@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse
 
 from .club_store import ClubStore, PostSnapshot, build_default_club_store
 from .engagement_store import (
+    REWARD_TIERS,
     XP_PER_POLL_VOTE,
     EngagementStore,
     PollSnapshot,
@@ -42,9 +43,13 @@ from .models import (
     PollVoteResponse,
     PostCreateRequest,
     PostResponse,
+    ProfileWalletResponse,
     RecommendationRequest,
     RecommendationResponse,
+    RewardTierStatus,
     SportType,
+    ViewPostRequest,
+    ViewPostResponse,
 )
 from .recommender import RecommenderService, build_sample_index, load_index_from_json
 
@@ -511,6 +516,53 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for r in rows
         ]
         return LeaderboardResponse(entries=entries, sport_filter=sport)
+
+    @app.post("/v1/posts/{post_id}/view", response_model=ViewPostResponse, tags=["engagement"])
+    def record_post_view(request: Request, post_id: str, payload: ViewPostRequest) -> ViewPostResponse:
+        """Records a deduplicated non-author view feeding the Arena Coins sqrt curve."""
+        author_id = _get_club_store(request).get_post_author(post_id)
+        if author_id is None:
+            raise HTTPException(status_code=404, detail=f"Post not found: {post_id}")
+        unique_views, counted = _get_engagement_store(request).record_unique_view(
+            post_id, payload.viewer_id, author_id
+        )
+        return ViewPostResponse(post_id=post_id, unique_views=unique_views, counted=counted)
+
+    @app.get("/v1/profile/{user_id}", response_model=ProfileWalletResponse, tags=["engagement"])
+    def get_profile_wallet(request: Request, user_id: str) -> ProfileWalletResponse:
+        """Returns the fan's Arena Coins balance, earning breakdown, and merch reward tiers."""
+        resolved_user = user_id.strip()
+        if not resolved_user:
+            raise HTTPException(status_code=400, detail="user_id must not be blank.")
+        author_posts = _get_club_store(request).posts_by_author(resolved_user)
+        wallet = _get_engagement_store(request).compute_profile_wallet(resolved_user, author_posts)
+        tiers = [
+            RewardTierStatus(
+                coins_required=target,
+                label=label,
+                unlocked=wallet.arena_coins >= target,
+            )
+            for target, label in REWARD_TIERS
+        ]
+        return ProfileWalletResponse(
+            user_id=wallet.user_id,
+            preferred_sport=wallet.preferred_sport,
+            arena_coins=wallet.arena_coins,
+            badge=wallet.badge,
+            unique_views_received=wallet.unique_views_received,
+            view_coins=wallet.view_coins,
+            like_coins=wallet.like_coins,
+            post_coins=wallet.post_coins,
+            poll_coins=wallet.poll_coins,
+            comment_coins=wallet.comment_coins,
+            posts_count=wallet.posts_count,
+            votes_count=wallet.votes_count,
+            comments_count=wallet.comments_count,
+            next_reward_name=wallet.next_reward_name,
+            next_reward_target=wallet.next_reward_target,
+            next_reward_remaining=wallet.next_reward_remaining,
+            tiers=tiers,
+        )
 
     @app.get("/app", response_class=HTMLResponse, include_in_schema=False)
     def web_app() -> HTMLResponse:

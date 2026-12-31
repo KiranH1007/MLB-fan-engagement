@@ -393,7 +393,8 @@ ARENACLUB_HTML = """<!doctype html>
         <button class="tab active" data-tab="feed">Home Feed</button>
         <button class="tab" data-tab="clubs">Fan Clubs</button>
         <button class="tab" data-tab="polls">Match Polls</button>
-        <button class="tab" data-tab="leaderboard">Leaderboard</button>
+        <button class="tab" data-tab="leaderboard">Standings</button>
+        <button class="tab" data-tab="profile">Profile</button>
         <button class="tab" data-tab="saved">Saved (<span id="savedCount">0</span>)</button>
       </div>
       <div class="tab-group" id="sportFilters">
@@ -462,6 +463,7 @@ ARENACLUB_HTML = """<!doctype html>
       feedItems: [],
       polls: [],
       leaderboard: [],
+      wallet: null,
       followedIds: new Set(),
       saved: new Map(),
       openComments: new Map(),
@@ -523,11 +525,12 @@ ARENACLUB_HTML = """<!doctype html>
           syncSportChips();
         }
         const sportQuery = state.sport ? `&sport=${encodeURIComponent(state.sport)}` : "";
-        const [allClubData, filteredClubs, pollData, lbData] = await Promise.all([
+        const [allClubData, filteredClubs, pollData, lbData, walletData] = await Promise.all([
           api("/v1/clubs"),
           api(state.sport ? `/v1/clubs?sport=${encodeURIComponent(state.sport)}` : "/v1/clubs"),
           api(`/v1/polls?user_id=${encodeURIComponent(state.userId)}${sportQuery}`),
           api(state.sport ? `/v1/leaderboard?sport=${encodeURIComponent(state.sport)}&limit=10` : "/v1/leaderboard?limit=10"),
+          api(`/v1/profile/${encodeURIComponent(state.userId)}`),
         ]);
         state.allClubs = allClubData.clubs;
         state.clubs = filteredClubs.clubs;
@@ -535,6 +538,7 @@ ARENACLUB_HTML = """<!doctype html>
         state.followedIds = new Set(feedData.followed_club_ids);
         state.polls = pollData.polls;
         state.leaderboard = lbData.entries;
+        state.wallet = walletData;
         updateXpPill();
         renderClubOptions();
         render();
@@ -702,6 +706,52 @@ ARENACLUB_HTML = """<!doctype html>
                   </div>
                 </div>`).join("")}
             </div>
+          </div>`;
+      } else if (state.tab === "profile") {
+        const w = state.wallet;
+        if (!w) {
+          root.innerHTML = `<div class="card empty">Loading profile...</div>`;
+          return;
+        }
+        const pct = Math.min(100, Math.round((w.arena_coins / Math.max(1, w.next_reward_target)) * 100));
+        root.innerHTML = `
+          <div class="grid" style="gap:14px;">
+            <article class="card">
+              <div class="card-top">
+                <div>
+                  <div class="meta">Member Profile</div>
+                  <h3 class="headline" style="font-size:1.35rem;margin-top:4px;">@${esc(w.user_id)}</h3>
+                  <div class="meta" style="margin-top:4px;">${w.preferred_sport ? `Primary sport: ${esc(w.preferred_sport.toUpperCase())}` : "Following all sports"}</div>
+                </div>
+                <span class="pill pill-gold">${esc(w.badge)}</span>
+              </div>
+              <div style="background:rgba(6,18,36,0.6);border:1px solid var(--border);border-radius:14px;padding:16px;">
+                <div class="meta">Arena Coins Balance</div>
+                <div style="font-size:2rem;font-weight:800;color:var(--gold);margin:4px 0;">${esc(w.arena_coins)} <span style="font-size:0.95rem;color:var(--muted);font-weight:600;">coins</span></div>
+                <div style="height:8px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;margin:10px 0 8px;">
+                  <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--cyan),var(--gold));"></div>
+                </div>
+                <div class="meta">${w.next_reward_remaining > 0 ? `${esc(w.next_reward_remaining)} more coins to unlock ${esc(w.next_reward_name)}` : `Top tier unlocked: ${esc(w.next_reward_name)}`}</div>
+              </div>
+              <div class="stats-row">
+                <div class="stat-box"><div class="stat-val">${esc(w.view_coins)}</div><div class="stat-key">Unique Views (${esc(w.unique_views_received)})</div></div>
+                <div class="stat-box"><div class="stat-val">${esc(w.like_coins)}</div><div class="stat-key">Likes Earned</div></div>
+                <div class="stat-box"><div class="stat-val">${esc(w.post_coins)}</div><div class="stat-key">Posts (${esc(w.posts_count)})</div></div>
+                <div class="stat-box"><div class="stat-val">${esc(w.poll_coins)}</div><div class="stat-key">Picks (${esc(w.votes_count)})</div></div>
+                <div class="stat-box"><div class="stat-val">${esc(w.comment_coins)}</div><div class="stat-key">Comments (${esc(w.comments_count)})</div></div>
+              </div>
+            </article>
+            <article class="card">
+              <h3 class="headline">Merch &amp; Club Rewards</h3>
+              <div class="meta">Anti-gaming rules: self-views earn 0, duplicate views are ignored, reach scales on a diminishing curve (10 × √unique views), and per-post like coins are capped.</div>
+              <div class="grid" style="gap:8px;margin-top:4px;">
+                ${w.tiers.map((t) => `
+                  <div class="lb-row" style="grid-template-columns:1fr auto;">
+                    <div><strong>${esc(t.label)}</strong><div class="meta">${esc(t.coins_required)} Arena Coins</div></div>
+                    <span class="pill ${t.unlocked ? "pill-cricket" : "pill-reason"}">${t.unlocked ? "Unlocked" : "Locked"}</span>
+                  </div>`).join("")}
+              </div>
+            </article>
           </div>`;
       } else {
         const saved = Array.from(state.saved.values());

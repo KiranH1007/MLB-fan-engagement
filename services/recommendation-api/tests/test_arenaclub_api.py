@@ -408,11 +408,36 @@ class TestArenaClubApi(unittest.TestCase):
                 self.assertTrue(v2["already_voted"])
                 self.assertEqual(v2["xp_awarded"], 0)
 
-                # Leaderboard reflects live XP (5 seeded comment + 25 post + 5 comment + 10 vote = 45 XP)
+                # Leaderboard reflects live Arena Coins (5 seeded comment + 20 post + 5 comment + 10 vote = 40)
                 st, lb, _ = await _asgi_request(app, "GET", "/v1/leaderboard", "sport=cricket&limit=10")
                 self.assertEqual(st, 200)
                 entry = next(e for e in lb["entries"] if e["user_id"] == "fan_cricket")
-                self.assertEqual(entry["xp"], 45)
+                self.assertEqual(entry["xp"], 40)
+
+                # Unique view anti-gaming: self-view ignored, duplicate ignored, distinct viewer counted
+                st, self_v, _ = await _asgi_request(
+                    app, "POST", f"/v1/posts/{pid}/view",
+                    body=json.dumps({"viewer_id": "fan_cricket"}).encode("utf-8"),
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(self_v["counted"])
+
+                for vid in ("viewer_a", "viewer_a", "viewer_b", "viewer_c", "viewer_d"):
+                    st, vres, _ = await _asgi_request(
+                        app, "POST", f"/v1/posts/{pid}/view",
+                        body=json.dumps({"viewer_id": vid}).encode("utf-8"),
+                    )
+                    self.assertEqual(st, 200)
+                self.assertEqual(vres["unique_views"], 4)
+
+                # Profile wallet includes sqrt(4)*10 = 20 view coins -> total 60 Arena Coins
+                st, wallet, _ = await _asgi_request(app, "GET", "/v1/profile/fan_cricket")
+                self.assertEqual(st, 200)
+                self.assertEqual(wallet["unique_views_received"], 4)
+                self.assertEqual(wallet["view_coins"], 20)
+                self.assertEqual(wallet["arena_coins"], 60)
+                self.assertEqual(wallet["next_reward_name"], "Digital Club Crest")
+                self.assertEqual(len(wallet["tiers"]), 3)
 
         asyncio.run(run())
 

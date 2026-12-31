@@ -307,3 +307,49 @@ class LeaderboardResponse(BaseModel):
 
     entries: list[LeaderboardEntryResponse]
     sport_filter: SportType | None = None
+
+
+class ViewPostRequest(BaseModel):
+    """Payload recording a unique post view."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    viewer_id: str = Field(..., min_length=1, max_length=128)
+
+
+class ViewPostResponse(BaseModel):
+    """Confirmation payload after recording a post view."""
+
+    post_id: str
+    unique_views: int
+    counted: bool
+
+
+class RewardTierStatus(BaseModel):
+    """Merchandise or perk reward tier shown inside the fan profile."""
+
+    coins_required: int
+    label: str
+    unlocked: bool
+
+
+class ProfileWalletResponse(BaseModel):
+    """Fan profile Arena Coins wallet and reward breakdown."""
+
+    user_id: str
+    preferred_sport: SportType | None = None
+    arena_coins: int
+    badge: str
+    unique_views_received: int
+    view_coins: int
+    like_coins: int
+    post_coins: int
+    poll_coins: int
+    comment_coins: int
+    posts_count: int
+    votes_count: int
+    comments_count: int
+    next_reward_name: str
+    next_reward_target: int
+    next_reward_remaining: int
+    tiers: list[RewardTierStatus]

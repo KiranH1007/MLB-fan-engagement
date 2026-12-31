@@ -243,6 +243,21 @@ class ClubStore:
         with self._lock:
             return post_id in self._posts
 
+    def get_post_author(self, post_id: str) -> str | None:
+        """Returns the author ID for ``post_id`` or ``None`` if absent."""
+        with self._lock:
+            post = self._posts.get(post_id)
+            return post.author_id if post is not None else None
+
+    def posts_by_author(self, author_id: str) -> list[tuple[str, int]]:
+        """Returns ``(post_id, likes)`` tuples authored by ``author_id``."""
+        with self._lock:
+            return [
+                (post.post_id, post.likes)
+                for post in self._posts.values()
+                if post.author_id == author_id
+            ]
+
     def post_stats_by_author(self, sport: SportType | None = None) -> dict[str, tuple[int, int]]:
         """Aggregates ``(post_count, total_likes)`` per author for leaderboard XP."""
         with self._lock:

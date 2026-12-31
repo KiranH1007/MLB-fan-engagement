@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import threading
 from collections import OrderedDict, deque
 from dataclasses import dataclass
@@ -12,10 +13,25 @@ SportType = Literal["cricket", "football"]
 
 MAX_COMMENTS_PER_POST = 100
 MAX_POLL_VOTES_PER_USER = 500
-XP_PER_POST = 25
-XP_PER_LIKE_RECEIVED = 2
-XP_PER_POLL_VOTE = 10
-XP_PER_COMMENT = 5
+MAX_TRACKED_VIEWS_PER_POST = 1000
+COINS_PER_POST = 20
+COINS_PER_LIKE_RECEIVED = 2
+COINS_PER_LIKE_POST_CAP = 100
+COINS_VIEW_SQRT_WEIGHT = 10
+COINS_PER_POLL_VOTE = 10
+COINS_PER_COMMENT = 5
+
+# Keep legacy aliases pointing at the new Arena Coins constants.
+XP_PER_POST = COINS_PER_POST
+XP_PER_LIKE_RECEIVED = COINS_PER_LIKE_RECEIVED
+XP_PER_POLL_VOTE = COINS_PER_POLL_VOTE
+XP_PER_COMMENT = COINS_PER_COMMENT
+
+REWARD_TIERS: tuple[tuple[int, str], ...] = (
+    (250, "Digital Club Crest"),
+    (1000, "15% Merch Voucher"),
+    (2500, "Match-Day Pass / Jersey Draw"),
+)
 
 DEFAULT_USER_SPORTS: dict[str, SportType] = {
     "fan_cricket": "cricket",
@@ -80,12 +96,52 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _badge_for_xp(xp: int) -> str:
-    if xp >= 150:
+@dataclass(frozen=True)
+class ProfileWallet:
+    """Computed Arena Coins balance and reward breakdown for a fan profile."""
+
+    user_id: str
+    preferred_sport: SportType | None
+    arena_coins: int
+    badge: str
+    unique_views_received: int
+    view_coins: int
+    like_coins: int
+    post_coins: int
+    poll_coins: int
+    comment_coins: int
+    posts_count: int
+    votes_count: int
+    comments_count: int
+    next_reward_name: str
+    next_reward_target: int
+    next_reward_remaining: int
+
+
+def compute_view_coins(unique_views: int) -> int:
+    """Applies diminishing-returns sqrt curve to discourage view-farm inflation.
+
+    Examples: 1 view -> 10, 4 views -> 20, 25 views -> 50, 100 views -> 100.
+    """
+    if unique_views <= 0:
+        return 0
+    return int(math.floor(COINS_VIEW_SQRT_WEIGHT * math.sqrt(unique_views)))
+
+
+def _badge_for_xp(coins: int) -> str:
+    if coins >= 250:
         return "Captain"
-    if xp >= 75:
+    if coins >= 100:
         return "Superfan"
     return "Rookie"
+
+
+def _next_reward(coins: int) -> tuple[str, int, int]:
+    for target, name in REWARD_TIERS:
+        if coins < target:
+            return name, target, target - coins
+    top_target, top_name = REWARD_TIERS[-1]
+    return top_name, top_target, 0
 
 
 class EngagementStore:
@@ -108,6 +164,8 @@ class EngagementStore:
         self._poll_votes: dict[str, dict[str, int]] = {p.poll_id: {} for p in polls}
         self._user_vote_counts: dict[str, int] = {}
         self._user_comment_counts: dict[str, int] = {}
+        # post_id -> set of unique viewer_ids (bounded per post)
+        self._post_viewers: dict[str, set[str]] = {}
         self._user_streaks: dict[str, int] = {
             "fan_c001": 9,
             "fan_f001": 7,
@@ -210,13 +268,80 @@ class EngagementStore:
             )
             return snapshot, already_voted
 
+    def record_unique_view(self, post_id: str, viewer_id: str, author_id: str) -> tuple[int, bool]:
+        """Records a unique view on ``post_id``, ignoring self-views and duplicates.
+
+        Returns:
+            Tuple ``(unique_view_count, counted_as_new)``.
+        """
+        with self._lock:
+            viewer = viewer_id.strip()
+            viewers = self._post_viewers.setdefault(post_id, set())
+            if not viewer or viewer == author_id or viewer in viewers or len(viewers) >= MAX_TRACKED_VIEWS_PER_POST:
+                return len(viewers), False
+            viewers.add(viewer)
+            return len(viewers), True
+
+    def post_unique_views(self, post_id: str) -> int:
+        """Returns the number of unique non-author views recorded for ``post_id``."""
+        with self._lock:
+            return len(self._post_viewers.get(post_id, ()))
+
+    def compute_profile_wallet(
+        self,
+        user_id: str,
+        author_posts: list[tuple[str, int]],
+    ) -> ProfileWallet:
+        """Computes anti-gaming Arena Coins wallet breakdown for ``user_id``.
+
+        Args:
+            user_id: Target fan identifier.
+            author_posts: List of ``(post_id, likes)`` tuples authored by ``user_id``.
+        """
+        with self._lock:
+            posts_count = len(author_posts)
+            unique_views_total = 0
+            view_coins = 0
+            like_coins = 0
+            for post_id, likes in author_posts:
+                uviews = len(self._post_viewers.get(post_id, ()))
+                unique_views_total += uviews
+                view_coins += compute_view_coins(uviews)
+                like_coins += min(COINS_PER_LIKE_POST_CAP, max(0, likes) * COINS_PER_LIKE_RECEIVED)
+
+            votes_count = self._user_vote_counts.get(user_id, 0)
+            comments_count = self._user_comment_counts.get(user_id, 0)
+            post_coins = posts_count * COINS_PER_POST
+            poll_coins = votes_count * COINS_PER_POLL_VOTE
+            comment_coins = comments_count * COINS_PER_COMMENT
+            total_coins = view_coins + like_coins + post_coins + poll_coins + comment_coins
+            next_name, next_target, remaining = _next_reward(total_coins)
+            return ProfileWallet(
+                user_id=user_id,
+                preferred_sport=DEFAULT_USER_SPORTS.get(user_id),
+                arena_coins=total_coins,
+                badge=_badge_for_xp(total_coins),
+                unique_views_received=unique_views_total,
+                view_coins=view_coins,
+                like_coins=like_coins,
+                post_coins=post_coins,
+                poll_coins=poll_coins,
+                comment_coins=comment_coins,
+                posts_count=posts_count,
+                votes_count=votes_count,
+                comments_count=comments_count,
+                next_reward_name=next_name,
+                next_reward_target=next_target,
+                next_reward_remaining=remaining,
+            )
+
     def build_leaderboard(
         self,
         post_stats_by_author: dict[str, tuple[int, int]],
         sport: SportType | None = None,
         limit: int = 10,
     ) -> list[LeaderboardEntry]:
-        """Builds a deterministic fan leaderboard ranked by live Club XP.
+        """Builds a deterministic fan leaderboard ranked by live Arena Coins.
 
         Args:
             post_stats_by_author: Mapping ``author_id -> (post_count, total_likes)``
@@ -241,10 +366,10 @@ class EngagementStore:
                 if sport is not None and posts_count == 0 and pref != sport:
                     continue
                 xp = (
-                    posts_count * XP_PER_POST
-                    + likes_total * XP_PER_LIKE_RECEIVED
-                    + votes_count * XP_PER_POLL_VOTE
-                    + comments_count * XP_PER_COMMENT
+                    posts_count * COINS_PER_POST
+                    + likes_total * COINS_PER_LIKE_RECEIVED
+                    + votes_count * COINS_PER_POLL_VOTE
+                    + comments_count * COINS_PER_COMMENT
                 )
                 streak = self._user_streaks.get(uid, 1 if xp > 0 else 0)
                 rows.append(
@@ -334,4 +459,12 @@ def build_default_engagement_store() -> EngagementStore:
     store.add_comment("post_000001", "fan_cricket", "That 144.8 kph yorker under lights gave me chills!")
     store.add_comment("post_000002", "fan_c001", "Best chase composure all season — pure timing.")
     store.add_comment("post_000004", "fan_football", "90+3' winner from the corner flag — stadium shook!")
+    # Seed realistic unique views on starter posts (self-views ignored automatically).
+    for pid, author, viewers in (
+        ("post_000001", "fan_c001", [f"v{i}" for i in range(1, 26)]),
+        ("post_000002", "fan_c002", [f"v{i}" for i in range(1, 37)]),
+        ("post_000004", "fan_f001", [f"v{i}" for i in range(1, 50)]),
+    ):
+        for vid in viewers:
+            store.record_unique_view(pid, vid, author)
     return store
