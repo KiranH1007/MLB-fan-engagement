@@ -181,10 +181,11 @@ class ClubPostsResponse(BaseModel):
 
 
 class LikeResponse(BaseModel):
-    """Response payload returned after liking a post."""
+    """Response payload returned after toggling a like on a post."""
 
     post_id: str
     likes: int
+    liked: bool = True
 
 
 class FollowClubRequest(BaseModel):
@@ -400,9 +401,10 @@ class StoryCreateRequest(BaseModel):
 
 
 class StoryReactionRequest(BaseModel):
-    """Payload reacting to an active 24-hour story."""
+    """Payload toggling a reaction on an active 24-hour story."""
 
     reaction: StoryReactionType
+    user_id: str | None = Field(default=None, max_length=128)
 
 
 class StoryResponse(BaseModel):
@@ -419,6 +421,7 @@ class StoryResponse(BaseModel):
     expires_at: str
     hours_left: int
     reactions: dict[str, int]
+    user_reactions: list[str] = Field(default_factory=list)
 
 
 class StoryListResponse(BaseModel):

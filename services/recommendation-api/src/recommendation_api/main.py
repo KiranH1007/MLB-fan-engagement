@@ -365,25 +365,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return _serialize_post(created)
 
     @app.post("/v1/posts/{post_id}/like", response_model=LikeResponse, tags=["posts"])
-    def like_post(request: Request, post_id: str) -> LikeResponse:
-        """Increments the like count for a victory-stat post.
-
-        Args:
-            request: Current HTTP request carrying application state.
-            post_id: Identifier of the target post.
-
-        Returns:
-            Updated like count payload.
-
-        Raises:
-            HTTPException: 404 if ``post_id`` is missing or evicted.
-        """
+    def like_post(
+        request: Request,
+        post_id: str,
+        user_id: str | None = Query(default=None, max_length=128),
+    ) -> LikeResponse:
+        """Toggles a like on a victory-stat post (tick/untick when ``user_id`` is provided)."""
         store = _get_club_store(request)
         try:
-            likes = store.like_post(post_id)
+            likes, liked = store.like_post(post_id, user_id=user_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"Post not found: {post_id}") from exc
-        return LikeResponse(post_id=post_id, likes=likes)
+        return LikeResponse(post_id=post_id, likes=likes, liked=liked)
 
     @app.post("/v1/clubs/{club_id}/follow", response_model=FollowClubResponse, tags=["clubs"])
     def follow_club(request: Request, club_id: str, payload: FollowClubRequest) -> FollowClubResponse:
@@ -639,7 +632,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Lists active 24-hour match stories (expired entries pruned automatically)."""
         eng = _get_engagement_store(request)
         effective_sport = sport if sport is not None else (eng.preferred_sport(user_id) if user_id else None)
-        snaps = eng.list_active_stories(sport=effective_sport)
+        snaps = eng.list_active_stories(sport=effective_sport, user_id=user_id)
         stories = [
             StoryResponse(
                 story_id=s.story_id,
@@ -653,6 +646,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 expires_at=s.expires_at,
                 hours_left=s.hours_left,
                 reactions=s.reactions,
+                user_reactions=list(s.user_reactions),
             )
             for s in snaps
         ]
@@ -692,7 +686,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def react_story(request: Request, story_id: str, payload: StoryReactionRequest) -> StoryResponse:
         """Adds an emoji reaction to an active 24-hour story."""
         try:
-            s = _get_engagement_store(request).react_story(story_id, payload.reaction)
+            s = _get_engagement_store(request).react_story(
+                story_id, payload.reaction, user_id=payload.user_id
+            )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"Story not found or expired: {story_id}") from exc
         except ValueError as exc:
@@ -709,6 +705,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             expires_at=s.expires_at,
             hours_left=s.hours_left,
             reactions=s.reactions,
+            user_reactions=list(s.user_reactions),
         )
 
     @app.get("/brand/logo.jpg", include_in_schema=False)

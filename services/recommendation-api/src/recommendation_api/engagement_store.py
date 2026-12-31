@@ -110,6 +110,7 @@ class StorySnapshot:
     expires_at: str
     hours_left: int
     reactions: dict[str, int]
+    user_reactions: tuple[str, ...] = ()
 
 
 def _parse_iso_dt(value: str) -> datetime:
@@ -325,14 +326,21 @@ class EngagementStore:
                 "created_at": now_dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "expires_at": expires_dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "reactions": {r: 0 for r in STORY_REACTIONS},
+                "user_reactions": {},
             }
             self._stories[sid] = entry
             return self._to_story_snapshot(entry, datetime.now(timezone.utc))
 
     @staticmethod
-    def _to_story_snapshot(entry: dict[str, object], now_dt: datetime) -> StorySnapshot:
+    def _to_story_snapshot(
+        entry: dict[str, object],
+        now_dt: datetime,
+        user_id: str | None = None,
+    ) -> StorySnapshot:
         exp_dt = _parse_iso_dt(str(entry["expires_at"]))
         hours_left = max(1, int((exp_dt - now_dt).total_seconds() // 3600) + 1)
+        by_user: dict[str, set[str]] = entry.get("user_reactions", {})  # type: ignore[assignment]
+        active = tuple(sorted(by_user.get(user_id, set()))) if user_id else ()
         return StorySnapshot(
             story_id=str(entry["story_id"]),
             author_id=str(entry["author_id"]),
@@ -345,15 +353,18 @@ class EngagementStore:
             expires_at=str(entry["expires_at"]),
             hours_left=hours_left,
             reactions=dict(entry["reactions"]),  # type: ignore[arg-type]
+            user_reactions=active,
         )
 
     def list_active_stories(
         self,
         sport: SportType | None = None,
         now: datetime | None = None,
+        user_id: str | None = None,
     ) -> list[StorySnapshot]:
         """Returns unexpired 24-hour stories (newest first), pruning expired entries."""
         ref_now = now or datetime.now(timezone.utc)
+        uid = user_id.strip() if user_id else None
         with self._lock:
             expired = [
                 sid for sid, item in self._stories.items()
@@ -365,11 +376,13 @@ class EngagementStore:
             for item in reversed(self._stories.values()):
                 if sport is not None and item["sport"] != sport:
                     continue
-                result.append(self._to_story_snapshot(item, ref_now))
+                result.append(self._to_story_snapshot(item, ref_now, user_id=uid))
             return result
 
-    def react_story(self, story_id: str, reaction: str) -> StorySnapshot:
-        """Increments a reaction emoji counter on an active story.
+    def react_story(self, story_id: str, reaction: str, user_id: str | None = None) -> StorySnapshot:
+        """Toggles a reaction emoji for ``user_id`` on an active story (tick/untick).
+
+        When ``user_id`` is omitted, falls back to a simple increment for legacy callers.
 
         Raises:
             KeyError: If ``story_id`` does not exist or has expired.
@@ -378,14 +391,25 @@ class EngagementStore:
         if reaction not in STORY_REACTIONS:
             raise ValueError(f"Unsupported reaction: {reaction}")
         ref_now = datetime.now(timezone.utc)
+        uid = user_id.strip() if user_id else None
         with self._lock:
             entry = self._stories.get(story_id)
             if entry is None or _parse_iso_dt(str(entry["expires_at"])) <= ref_now:
                 self._stories.pop(story_id, None)
                 raise KeyError(story_id)
             reactions: dict[str, int] = entry["reactions"]  # type: ignore[assignment]
-            reactions[reaction] = reactions.get(reaction, 0) + 1
-            return self._to_story_snapshot(entry, ref_now)
+            if uid:
+                by_user: dict[str, set[str]] = entry.setdefault("user_reactions", {})  # type: ignore[assignment]
+                user_set = by_user.setdefault(uid, set())
+                if reaction in user_set:
+                    user_set.remove(reaction)
+                    reactions[reaction] = max(0, reactions.get(reaction, 0) - 1)
+                else:
+                    user_set.add(reaction)
+                    reactions[reaction] = reactions.get(reaction, 0) + 1
+            else:
+                reactions[reaction] = reactions.get(reaction, 0) + 1
+            return self._to_story_snapshot(entry, ref_now, user_id=uid)
 
     def record_unique_view(self, post_id: str, viewer_id: str, author_id: str) -> tuple[int, bool]:
         """Records a unique view on ``post_id``, ignoring self-views and duplicates.

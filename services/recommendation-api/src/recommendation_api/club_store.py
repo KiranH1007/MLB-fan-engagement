@@ -72,6 +72,7 @@ class PostRecord:
     created_at: str
     created_seq: int
     likes: int = 0
+    liked_by: set[str] = field(default_factory=set)
     media_type: MediaType = "none"
     media_url: str | None = None
     media_caption: str | None = None
@@ -373,24 +374,29 @@ class ClubStore:
                         break
             return result
 
-    def like_post(self, post_id: str) -> int:
-        """Increments the like count for a post and returns the new total.
+    def like_post(self, post_id: str, user_id: str | None = None) -> tuple[int, bool]:
+        """Toggles a like for ``user_id`` on ``post_id`` (tick/untick).
 
-        Args:
-            post_id: Identifier of an existing post.
+        When ``user_id`` is omitted, increments like count for backward compatibility.
 
         Returns:
-            Updated integer like count.
-
-        Raises:
-            KeyError: If ``post_id`` is missing or has been evicted.
+            Tuple ``(updated_likes, is_liked)``.
         """
         with self._lock:
             record = self._posts.get(post_id)
             if record is None:
                 raise KeyError(f"Unknown post_id: {post_id}")
+            uid = user_id.strip() if user_id else None
+            if uid:
+                if uid in record.liked_by:
+                    record.liked_by.remove(uid)
+                    record.likes = max(0, record.likes - 1)
+                    return record.likes, False
+                record.liked_by.add(uid)
+                record.likes += 1
+                return record.likes, True
             record.likes += 1
-            return record.likes
+            return record.likes, True
 
     def follow_club(self, user_id: str, club_id: str) -> tuple[int, bool, list[str]]:
         """Records a fan following a club and updates follower counts.

@@ -638,6 +638,7 @@ ZINGSQUAD_HTML = """<!doctype html>
       leaderboard: [],
       wallet: null,
       followedIds: new Set(),
+      likedPosts: new Set(),
       saved: new Map(),
       openComments: new Map(),
     };
@@ -729,7 +730,7 @@ ZINGSQUAD_HTML = """<!doctype html>
     function renderClubOptions() {
       const list = state.clubs.length ? state.clubs : state.allClubs;
       const html = list
-        .map((c) => `<option value="${esc(c.club_id)}">${esc(c.name)} (${esc(c.sport)})</option>`)
+        .map((c) => `<option value="${esc(c.club_id)}">${esc(c.name)}</option>`)
         .join("");
       $("postClub").innerHTML = html;
       $("storyClub").innerHTML = html;
@@ -797,7 +798,7 @@ ZINGSQUAD_HTML = """<!doctype html>
           ${statsHtml}
           <div class="actions">
             <div class="actions-left">
-              <button class="btn" data-like="${esc(post.post_id)}">♥ ${esc(post.likes)}</button>
+              <button class="btn ${state.likedPosts.has(post.post_id) ? "chip active" : ""}" data-like="${esc(post.post_id)}">${state.likedPosts.has(post.post_id) ? "♥" : "♡"} ${esc(post.likes)}</button>
               <button class="btn" data-toggle-comments="${esc(post.post_id)}">💬 Debate</button>
               <button class="btn" data-share="${esc(post.headline)}">Share</button>
             </div>
@@ -1015,7 +1016,12 @@ ZINGSQUAD_HTML = """<!doctype html>
       if (likeBtn) {
         const postId = likeBtn.dataset.like;
         try {
-          const updated = await api(`/v1/posts/${encodeURIComponent(postId)}/like`, { method: "POST", body: "{}" });
+          const updated = await api(`/v1/posts/${encodeURIComponent(postId)}/like?user_id=${encodeURIComponent(state.userId)}`, { method: "POST", body: "{}" });
+          if (updated.liked) {
+            state.likedPosts.add(postId);
+          } else {
+            state.likedPosts.delete(postId);
+          }
           state.feedItems = state.feedItems.map((it) =>
             it.post.post_id === postId ? { ...it, post: { ...it.post, likes: updated.likes } } : it
           );
@@ -1129,6 +1135,7 @@ ZINGSQUAD_HTML = """<!doctype html>
 
     $("userSelect").addEventListener("change", (e) => {
       state.userId = e.target.value;
+      state.likedPosts.clear();
       state.openComments.clear();
       loadAll(true);
     });
@@ -1137,6 +1144,7 @@ ZINGSQUAD_HTML = """<!doctype html>
       const sportClass = story.sport === "cricket" ? "media-cricket" : "media-football";
       const imgTag = story.media_url ? `<img src="${esc(story.media_url)}" alt="${esc(story.caption)}" />` : "";
       const emojis = [["fire", "🔥"], ["trophy", "🏆"], ["clap", "👏"], ["zing", "⚡"]];
+      const mine = new Set(story.user_reactions || []);
       $("storyViewerBody").innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div style="display:flex;align-items:center;gap:8px;">
@@ -1155,7 +1163,7 @@ ZINGSQUAD_HTML = """<!doctype html>
           </div>
         </div>
         <div class="react-row">
-          ${emojis.map(([key, icon]) => `<button class="btn" data-react-story="${esc(story.story_id)}" data-reaction="${key}">${icon} ${esc(story.reactions[key] || 0)}</button>`).join("")}
+          ${emojis.map(([key, icon]) => `<button class="btn ${mine.has(key) ? "btn-follow" : ""}" data-react-story="${esc(story.story_id)}" data-reaction="${key}">${icon} ${esc(story.reactions[key] || 0)}</button>`).join("")}
         </div>`;
       $("storyViewerModal").classList.add("open");
       $("closeStoryViewer").onclick = () => $("storyViewerModal").classList.remove("open");
@@ -1180,7 +1188,7 @@ ZINGSQUAD_HTML = """<!doctype html>
       if (reactBtn) {
         api(`/v1/stories/${encodeURIComponent(reactBtn.dataset.reactStory)}/react`, {
           method: "POST",
-          body: JSON.stringify({ reaction: reactBtn.dataset.reaction }),
+          body: JSON.stringify({ reaction: reactBtn.dataset.reaction, user_id: state.userId }),
         }).then((updated) => {
           state.stories = state.stories.map((s) => (s.story_id === updated.story_id ? updated : s));
           openStoryViewer(updated);

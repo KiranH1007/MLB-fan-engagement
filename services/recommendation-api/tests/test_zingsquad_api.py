@@ -67,9 +67,9 @@ class TestClubStoreBounds(unittest.TestCase):
         self.assertEqual(store.post_count, 3)
         with self.assertRaises(KeyError):
             store.like_post(p4.post_id)
-        self.assertEqual(store.like_post(p5.post_id), 1)
-        self.assertEqual(store.like_post(p6.post_id), 1)
-        self.assertEqual(store.like_post(p7.post_id), 1)
+        self.assertEqual(store.like_post(p5.post_id), (1, True))
+        self.assertEqual(store.like_post(p6.post_id), (1, True))
+        self.assertEqual(store.like_post(p7.post_id), (1, True))
 
         mumbai_posts = store.list_club_posts("cricket_mumbai_strikers", limit=10)
         self.assertEqual([p.post_id for p in mumbai_posts], [p5.post_id])
@@ -543,10 +543,31 @@ class TestZingSquadApi(unittest.TestCase):
                     app,
                     "POST",
                     f"/v1/stories/{sid}/react",
-                    body=json.dumps({"reaction": "zing"}).encode("utf-8"),
+                    body=json.dumps({"reaction": "zing", "user_id": "fan_cricket"}).encode("utf-8"),
                 )
                 self.assertEqual(st, 200)
                 self.assertEqual(reacted["reactions"]["zing"], 1)
+                self.assertIn("zing", reacted["user_reactions"])
+
+                # Clicking the same reaction a second time unticks it back to 0
+                st, unreacted, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    f"/v1/stories/{sid}/react",
+                    body=json.dumps({"reaction": "zing", "user_id": "fan_cricket"}).encode("utf-8"),
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(unreacted["reactions"]["zing"], 0)
+                self.assertNotIn("zing", unreacted["user_reactions"])
+
+                # Post like toggles cleanly per user_id
+                st, l1, _ = await _asgi_request(app, "POST", "/v1/posts/post_000001/like", "user_id=fan_cricket", b"{}")
+                self.assertEqual(st, 200)
+                self.assertTrue(l1["liked"])
+                st, l2, _ = await _asgi_request(app, "POST", "/v1/posts/post_000001/like", "user_id=fan_cricket", b"{}")
+                self.assertEqual(st, 200)
+                self.assertFalse(l2["liked"])
+                self.assertEqual(l2["likes"], l1["likes"] - 1)
 
                 st, _, _ = await _asgi_request(
                     app,
