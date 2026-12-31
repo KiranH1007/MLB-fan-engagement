@@ -15,23 +15,27 @@ ARENACLUB_HTML = """<!doctype html>
   <title>ArenaClub — Match-Day Fan Clubs, Polls & Victory Stats</title>
   <style>
     :root {
-      --bg: #061224;
-      --surface: #0e213e;
-      --surface-2: #152e54;
-      --border: rgba(255, 255, 255, 0.09);
-      --text: #f3f7fc;
-      --muted: #93a7c2;
-      --cyan: #00d1ff;
-      --coral: #ff4f5a;
-      --gold: #fbbf24;
-      --green: #22c55e;
-      --radius: 16px;
+      --bg: #faf9f6;
+      --surface: #ffffff;
+      --surface-2: #f4f1ea;
+      --border: #e8e2d5;
+      --text: #141413;
+      --muted: #6b655b;
+      --cyan: #9a7209;
+      --coral: #141413;
+      --gold: #b8860b;
+      --gold-bright: #c9971f;
+      --gold-soft: #fbf5e6;
+      --green: #166534;
+      --live: #b91c1c;
+      --radius: 18px;
+      --shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 8px 24px rgba(20, 20, 19, 0.05);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: radial-gradient(circle at top right, #112e5a 0%, var(--bg) 52%);
+      background: radial-gradient(circle at top right, #f5eedc 0%, var(--bg) 42%);
       color: var(--text);
       min-height: 100vh;
     }
@@ -39,8 +43,8 @@ ARENACLUB_HTML = """<!doctype html>
       position: sticky;
       top: 0;
       z-index: 20;
-      backdrop-filter: blur(14px);
-      background: rgba(6, 18, 36, 0.9);
+      backdrop-filter: blur(16px);
+      background: rgba(250, 249, 246, 0.9);
       border-bottom: 1px solid var(--border);
     }
     .nav {
@@ -84,18 +88,19 @@ ARENACLUB_HTML = """<!doctype html>
     .btn:hover { background: var(--surface-2); border-color: rgba(255,255,255,0.22); }
     .btn:active { transform: scale(0.97); }
     .btn-primary {
-      background: linear-gradient(135deg, var(--coral), #ff7056);
-      border-color: transparent;
-      color: #fff;
+      background: linear-gradient(135deg, #1b1a18, #2d2a23);
+      border: 1px solid #c9971f;
+      color: #fbf5e6;
     }
+    .btn-primary:hover { background: #c9971f; color: #141413; border-color: #c9971f; }
     .btn-follow {
-      background: rgba(0, 209, 255, 0.14);
-      border-color: rgba(0, 209, 255, 0.5);
-      color: var(--cyan);
+      background: var(--gold-soft);
+      border-color: rgba(184, 134, 11, 0.55);
+      color: var(--gold);
     }
     .btn-following {
-      background: rgba(34, 197, 94, 0.14);
-      border-color: rgba(34, 197, 94, 0.45);
+      background: #ecfdf5;
+      border-color: rgba(22, 101, 52, 0.35);
       color: var(--green);
     }
     main { max-width: 980px; margin: 0 auto; padding: 18px 18px 70px; }
@@ -130,9 +135,9 @@ ARENACLUB_HTML = """<!doctype html>
       cursor: pointer;
     }
     .chip.active {
-      border-color: var(--cyan);
-      color: var(--cyan);
-      background: rgba(0, 209, 255, 0.12);
+      border-color: var(--gold-bright);
+      color: var(--gold);
+      background: var(--gold-soft);
     }
     .grid { display: grid; gap: 14px; }
     .grid-clubs { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
@@ -140,6 +145,7 @@ ARENACLUB_HTML = """<!doctype html>
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
+      box-shadow: var(--shadow);
       padding: 18px;
       display: flex;
       flex-direction: column;
@@ -162,10 +168,10 @@ ARENACLUB_HTML = """<!doctype html>
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
-    .pill-cricket { background: rgba(0, 209, 255, 0.16); color: var(--cyan); }
-    .pill-football { background: rgba(255, 79, 90, 0.18); color: #ff7c85; }
-    .pill-reason { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
-    .pill-gold { background: rgba(251, 191, 36, 0.16); color: var(--gold); }
+    .pill-cricket { background: #fbf5e6; color: #8c6506; border: 1px solid rgba(184,134,11,0.28); }
+    .pill-football { background: #fef2f2; color: var(--live); border: 1px solid rgba(185,28,28,0.22); }
+    .pill-reason { background: var(--surface-2); color: var(--muted); }
+    .pill-gold { background: linear-gradient(135deg, #fbf5e6, #f4e6bf); color: #7c5805; border: 1px solid rgba(184,134,11,0.35); }
     .headline { margin: 0; font-size: 1.08rem; line-height: 1.38; font-weight: 700; }
     .meta { color: var(--muted); font-size: 0.82rem; }
     .media-frame {
@@ -183,13 +189,13 @@ ARENACLUB_HTML = """<!doctype html>
     }
     .media-cricket {
       background:
-        radial-gradient(circle at 80% 25%, rgba(0, 209, 255, 0.32), transparent 55%),
-        linear-gradient(135deg, #0b2447 0%, #07162d 60%, #10324f 100%);
+        radial-gradient(circle at 82% 20%, rgba(201, 151, 31, 0.42), transparent 55%),
+        linear-gradient(135deg, #17211c 0%, #0f1713 55%, #1d2621 100%);
     }
     .media-football {
       background:
-        radial-gradient(circle at 80% 25%, rgba(255, 79, 90, 0.32), transparent 55%),
-        linear-gradient(135deg, #271329 0%, #0d1d3a 60%, #122e4f 100%);
+        radial-gradient(circle at 82% 20%, rgba(201, 151, 31, 0.36), transparent 55%),
+        linear-gradient(135deg, #1d1b18 0%, #141413 55%, #2b2419 100%);
     }
     .media-frame img {
       position: absolute;
@@ -201,17 +207,19 @@ ARENACLUB_HTML = """<!doctype html>
     .media-overlay {
       position: relative;
       z-index: 2;
-      background: linear-gradient(180deg, transparent, rgba(6, 18, 36, 0.88));
+      background: linear-gradient(180deg, transparent, rgba(20, 20, 19, 0.86));
       margin: -14px;
-      padding: 34px 14px 12px;
+      padding: 36px 14px 12px;
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       gap: 10px;
     }
     .media-badge {
-      background: rgba(6, 18, 36, 0.82);
-      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff;
       border-radius: 999px;
       padding: 4px 10px;
       font-size: 0.72rem;
@@ -223,15 +231,16 @@ ARENACLUB_HTML = """<!doctype html>
       top: 50%;
       left: 50%;
       transform: translate(-50%, -60%);
-      width: 48px;
-      height: 48px;
+      width: 50px;
+      height: 50px;
       border-radius: 50%;
-      background: rgba(255, 79, 90, 0.9);
+      background: linear-gradient(135deg, #d4a62a, #a67809);
+      color: #141413;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 1.15rem;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
       z-index: 2;
     }
     .stats-row {
@@ -240,13 +249,13 @@ ARENACLUB_HTML = """<!doctype html>
       gap: 8px;
     }
     .stat-box {
-      background: rgba(6, 18, 36, 0.58);
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 9px 11px;
+      padding: 10px 12px;
     }
-    .stat-val { font-size: 1.05rem; font-weight: 800; color: var(--cyan); }
-    .stat-key { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+    .stat-val { font-size: 1.08rem; font-weight: 800; color: var(--text); }
+    .stat-key { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 2px; }
     .actions {
       display: flex;
       align-items: center;
@@ -258,7 +267,7 @@ ARENACLUB_HTML = """<!doctype html>
     }
     .actions-left { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .comments-box {
-      background: rgba(6, 18, 36, 0.55);
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
@@ -267,11 +276,11 @@ ARENACLUB_HTML = """<!doctype html>
       gap: 8px;
     }
     .comment-row { font-size: 0.86rem; line-height: 1.35; }
-    .comment-row strong { color: var(--cyan); }
+    .comment-row strong { color: var(--text); }
     .comment-form { display: flex; gap: 8px; margin-top: 4px; }
     .comment-form input {
       flex: 1;
-      background: var(--bg);
+      background: #fff;
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 7px 12px;
@@ -282,7 +291,7 @@ ARENACLUB_HTML = """<!doctype html>
       width: 100%;
       text-align: left;
       border: 1px solid var(--border);
-      background: rgba(6, 18, 36, 0.55);
+      background: var(--bg);
       border-radius: 12px;
       padding: 10px 12px;
       overflow: hidden;
@@ -293,11 +302,11 @@ ARENACLUB_HTML = """<!doctype html>
       font-size: 0.9rem;
       font-weight: 600;
     }
-    .poll-option.selected { border-color: var(--cyan); }
+    .poll-option.selected { border-color: var(--gold-bright); }
     .poll-bar {
       position: absolute;
       inset: 0 auto 0 0;
-      background: rgba(0, 209, 255, 0.16);
+      background: linear-gradient(90deg, rgba(201, 151, 31, 0.24), rgba(201, 151, 31, 0.12));
       z-index: 0;
       pointer-events: none;
     }
@@ -308,7 +317,7 @@ ARENACLUB_HTML = """<!doctype html>
       gap: 12px;
       align-items: center;
       padding: 12px 14px;
-      background: rgba(6, 18, 36, 0.5);
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
     }
@@ -316,7 +325,8 @@ ARENACLUB_HTML = """<!doctype html>
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(4, 10, 20, 0.78);
+      background: rgba(20, 20, 19, 0.45);
+      backdrop-filter: blur(4px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -351,12 +361,13 @@ ARENACLUB_HTML = """<!doctype html>
       position: fixed;
       bottom: 20px;
       right: 20px;
-      background: var(--surface-2);
-      border: 1px solid var(--cyan);
-      color: var(--text);
+      background: var(--text);
+      border: 1px solid var(--gold-bright);
+      color: var(--gold-soft);
       padding: 10px 16px;
       border-radius: 12px;
       font-size: 0.86rem;
+      box-shadow: var(--shadow);
       display: none;
       z-index: 60;
     }
@@ -369,12 +380,8 @@ ARENACLUB_HTML = """<!doctype html>
   <header>
     <div class="nav">
       <div class="brand">
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect width="64" height="64" rx="16" fill="#0B1F3A"/>
-          <path d="M32 11L50 29L32 52L14 29Z" stroke="#00D1FF" stroke-width="3.5" stroke-linejoin="round"/>
-          <path d="M16 32H24L28 22L33 41L38 26L41 32H48" stroke="#FF4F5A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>ArenaClub</span>
+        <img src="/brand/logo.jpg" alt="ArenaClub logo" style="width:36px;height:36px;border-radius:10px;border:1px solid var(--border);object-fit:cover;" />
+        <span>Arena<span style="color:var(--gold);">Club</span></span>
       </div>
       <div class="controls">
         <select id="userSelect" class="user-select" aria-label="Active fan profile">
@@ -698,7 +705,7 @@ ARENACLUB_HTML = """<!doctype html>
                     </div>
                     <span class="meta">${esc(startLabel)}</span>
                   </div>
-                  <div style="background:rgba(6,18,36,0.55);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
+                  <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 12px;">
                     <div style="font-weight:800;font-size:0.96rem;">${esc(poll.team_a)} <span style="color:var(--muted);font-weight:500;">vs</span> ${esc(poll.team_b)}</div>
                     <div class="meta">${esc(poll.venue)}</div>
                   </div>
@@ -746,11 +753,11 @@ ARENACLUB_HTML = """<!doctype html>
                 </div>
                 <span class="pill pill-gold">${esc(w.badge)}</span>
               </div>
-              <div style="background:rgba(6,18,36,0.6);border:1px solid var(--border);border-radius:14px;padding:16px;">
+              <div style="background:var(--gold-soft);border:1px solid rgba(184,134,11,0.35);border-radius:14px;padding:16px;">
                 <div class="meta">Arena Coins Balance</div>
                 <div style="font-size:2rem;font-weight:800;color:var(--gold);margin:4px 0;">${esc(w.arena_coins)} <span style="font-size:0.95rem;color:var(--muted);font-weight:600;">coins</span></div>
-                <div style="height:8px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;margin:10px 0 8px;">
-                  <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--cyan),var(--gold));"></div>
+                <div style="height:8px;background:rgba(20,20,19,0.08);border-radius:999px;overflow:hidden;margin:10px 0 8px;">
+                  <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#141413,#c9971f);"></div>
                 </div>
                 <div class="meta">${w.next_reward_remaining > 0 ? `${esc(w.next_reward_remaining)} more coins to unlock ${esc(w.next_reward_name)}` : `Top tier unlocked: ${esc(w.next_reward_name)}`}</div>
               </div>

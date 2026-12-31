@@ -8,9 +8,10 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 from .club_store import ClubStore, PostSnapshot, build_default_club_store
 from .engagement_store import (
@@ -602,6 +603,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             next_reward_remaining=wallet.next_reward_remaining,
             tiers=tiers,
         )
+
+    @app.get("/brand/logo.jpg", include_in_schema=False)
+    def brand_logo() -> FileResponse:
+        """Serves the ArenaClub logo mark for the web preview navbar."""
+        logo_path = Path(__file__).resolve().parents[4] / "docs" / "assets" / "app-icon.jpg"
+        if not logo_path.exists():
+            raise HTTPException(status_code=404, detail="Logo asset not found.")
+        return FileResponse(logo_path, media_type="image/jpeg")
 
     @app.get("/app", response_class=HTMLResponse, include_in_schema=False)
     def web_app() -> HTMLResponse:

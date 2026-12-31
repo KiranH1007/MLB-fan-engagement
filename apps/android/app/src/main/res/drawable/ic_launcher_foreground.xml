@@ -3,19 +3,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer geometric stadium crest -->
+    <!-- Obsidian architectural stadium arch forming an abstract A -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M54,22 L82,50 L54,84 L26,50 Z"
-        android:strokeWidth="5"
-        android:strokeColor="#00D1FF"
-        android:strokeLineJoin="round" />
-    <!-- Live fan-pulse waveform accent -->
+        android:fillColor="#141413"
+        android:pathData="M54,20 L80,82 L68,82 L54,48 L40,82 L28,82 Z" />
+    <!-- Burnished gold crossbar & championship diamond vertex -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M31,54 L43,54 L49,40 L56,66 L63,46 L68,54 L77,54"
-        android:strokeWidth="5"
-        android:strokeColor="#FF4F5A"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="#C9971F"
+        android:pathData="M43,62 L65,62 L62,70 L46,70 Z" />
+    <path
+        android:fillColor="#C9971F"
+        android:pathData="M54,29 L59,36 L54,43 L49,36 Z" />
 </vector>
