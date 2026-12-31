@@ -374,6 +374,129 @@ ZINGSQUAD_HTML = """<!doctype html>
     .toast.show { display: block; }
     .empty { color: var(--muted); text-align: center; padding: 34px 16px; }
     a { color: var(--cyan); text-decoration: none; }
+    .avatar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 2px solid var(--gold-bright);
+      background: #141413;
+      color: #faf9f6;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .avatar-btn:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(201,151,31,0.3); }
+    .avatar-lg {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 2.5px solid var(--gold-bright);
+      background: linear-gradient(135deg, #141413, #2b2720);
+      color: #faf9f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .stories-row {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      padding: 4px 2px 10px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .stories-row::-webkit-scrollbar { display: none; }
+    .story-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      min-width: 72px;
+      padding: 0;
+    }
+    .story-ring {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      padding: 3px;
+      background: linear-gradient(135deg, #141413, #c9971f, #e0b84c);
+      transition: transform 0.14s ease;
+    }
+    .story-item:hover .story-ring { transform: scale(1.06); }
+    .story-ring.add {
+      background: var(--surface-2);
+      border: 1.5px dashed var(--gold-bright);
+    }
+    .story-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 2px solid var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .story-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      max-width: 72px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .composer-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .composer-prompt {
+      flex: 1;
+      min-width: 160px;
+      text-align: left;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 10px 14px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .composer-prompt:hover { border-color: var(--gold-bright); color: var(--text); }
+    .card { transition: transform 0.14s ease, box-shadow 0.18s ease; }
+    .card:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(20,20,19,0.05), 0 12px 28px rgba(20,20,19,0.08); }
+    .react-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .milestone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.86rem;
+    }
   </style>
 </head>
 <body>
@@ -389,7 +512,12 @@ ZINGSQUAD_HTML = """<!doctype html>
           <option value="fan_football">fan_football</option>
           <option value="demo_user">demo_user</option>
         </select>
-        <button class="btn btn-primary" id="openPostModal">+ New Post</button>
+        <button class="avatar-btn" id="profileIconBtn" data-tab="profile" title="Open Profile" aria-label="Profile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 20c1.8-4 14.2-4 16 0"></path>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
@@ -401,7 +529,6 @@ ZINGSQUAD_HTML = """<!doctype html>
         <button class="tab" data-tab="clubs">Fan Clubs</button>
         <button class="tab" data-tab="polls">Match Polls</button>
         <button class="tab" data-tab="leaderboard">Leaderboard</button>
-        <button class="tab" data-tab="profile">Profile</button>
         <button class="tab" data-tab="saved">Saved (<span id="savedCount">0</span>)</button>
       </div>
       <div class="tab-group" id="sportFilters">
@@ -458,6 +585,33 @@ ZINGSQUAD_HTML = """<!doctype html>
     </form>
   </div>
 
+  <div class="modal-backdrop" id="storyModal" role="dialog" aria-modal="true" aria-labelledby="storyModalTitle">
+    <form class="modal" id="storyForm">
+      <h2 id="storyModalTitle" style="margin:0;font-size:1.15rem;">Post 24h Match Story</h2>
+      <div class="meta">Auto-expires after 24 hours — share pre-match hype or stadium vibes.</div>
+      <div class="field">
+        <label for="storyClub">Fan Club</label>
+        <select id="storyClub" required></select>
+      </div>
+      <div class="field">
+        <label for="storyCaption">Story caption</label>
+        <textarea id="storyCaption" rows="2" minlength="2" maxlength="160" placeholder="e.g. Flags up at the stand — match starts in 10 mins!" required></textarea>
+      </div>
+      <div class="field">
+        <label for="storyMediaUrl">Photo URL (optional — https://...)</label>
+        <input id="storyMediaUrl" type="url" placeholder="https://example.com/stand-view.jpg" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+        <button type="button" class="btn" id="closeStoryModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Share 24h Story</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="storyViewerModal" role="dialog" aria-modal="true">
+    <div class="modal" id="storyViewerBody" style="max-width:420px;"></div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -468,6 +622,7 @@ ZINGSQUAD_HTML = """<!doctype html>
       clubs: [],
       allClubs: [],
       feedItems: [],
+      stories: [],
       polls: [],
       leaderboard: [],
       wallet: null,
@@ -532,16 +687,18 @@ ZINGSQUAD_HTML = """<!doctype html>
           syncSportChips();
         }
         const sportQuery = state.sport ? `&sport=${encodeURIComponent(state.sport)}` : "";
-        const [allClubData, filteredClubs, pollData, lbData, walletData] = await Promise.all([
+        const [allClubData, filteredClubs, pollData, lbData, walletData, storyData] = await Promise.all([
           api("/v1/clubs"),
           api(state.sport ? `/v1/clubs?sport=${encodeURIComponent(state.sport)}` : "/v1/clubs"),
           api(`/v1/polls?user_id=${encodeURIComponent(state.userId)}${sportQuery}`),
           api(state.sport ? `/v1/leaderboard?sport=${encodeURIComponent(state.sport)}&limit=10` : "/v1/leaderboard?limit=10"),
           api(`/v1/profile/${encodeURIComponent(state.userId)}`),
+          api(`/v1/stories?user_id=${encodeURIComponent(state.userId)}${sportQuery}`),
         ]);
         state.allClubs = allClubData.clubs;
         state.clubs = filteredClubs.clubs;
         state.feedItems = feedData.items;
+        state.stories = storyData.stories;
         state.followedIds = new Set(feedData.followed_club_ids);
         state.polls = pollData.polls;
         state.leaderboard = lbData.entries;
@@ -560,9 +717,15 @@ ZINGSQUAD_HTML = """<!doctype html>
 
     function renderClubOptions() {
       const list = state.clubs.length ? state.clubs : state.allClubs;
-      $("postClub").innerHTML = list
+      const html = list
         .map((c) => `<option value="${esc(c.club_id)}">${esc(c.name)} (${esc(c.sport)})</option>`)
         .join("");
+      $("postClub").innerHTML = html;
+      $("storyClub").innerHTML = html;
+    }
+
+    function initials(userId) {
+      return String(userId || "ZS").replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "ZS";
     }
 
     function renderMediaFrame(post) {
@@ -638,10 +801,30 @@ ZINGSQUAD_HTML = """<!doctype html>
       const root = $("content");
 
       if (state.tab === "feed") {
+        const storiesHtml = `
+          <div class="stories-row" aria-label="24-hour match stories">
+            <button class="story-item" data-open-story-create="1">
+              <div class="story-ring add"><div class="story-inner" style="color:var(--gold);font-size:1.4rem;">+</div></div>
+              <span class="story-label">Your Story</span>
+            </button>
+            ${state.stories.map((s) => `
+              <button class="story-item" data-view-story="${esc(s.story_id)}">
+                <div class="story-ring"><div class="story-inner">${esc(initials(s.author_id))}</div></div>
+                <span class="story-label">@${esc(s.author_id)}</span>
+              </button>`).join("")}
+          </div>`;
+        const composerHtml = `
+          <div class="composer-bar">
+            <div class="avatar-btn" style="cursor:default;flex-shrink:0;">${esc(initials(state.userId))}</div>
+            <button class="composer-prompt" data-open-post="1">Share a match moment, photo, or victory stat...</button>
+            <button class="btn" data-open-story-create="1">+ 24h Story</button>
+            <button class="btn btn-primary" data-open-post="1">+ New Post</button>
+          </div>`;
         const items = state.sport ? state.feedItems.filter((it) => it.post.sport === state.sport) : state.feedItems;
-        root.innerHTML = items.length
+        const feedHtml = items.length
           ? `<div class="grid">${items.map((it) => renderPostCard(it.post, it.reason.replace(/_/g, " "))).join("")}</div>`
           : `<div class="card empty">No posts for this sport yet. Share the first fan moment!</div>`;
+        root.innerHTML = storiesHtml + composerHtml + feedHtml;
       } else if (state.tab === "clubs") {
         const note = state.sport
           ? `<div class="meta" style="margin-bottom:10px;">Showing <strong>${esc(state.sport.toUpperCase())}</strong> clubs matched to your fan profile. Switch chip above to explore all sports.</div>`
@@ -742,14 +925,18 @@ ZINGSQUAD_HTML = """<!doctype html>
           return;
         }
         const pct = Math.min(100, Math.round((w.arena_coins / Math.max(1, w.next_reward_target)) * 100));
+        const hasMyStory = state.stories.some((s) => s.author_id === w.user_id);
+        const followedCount = state.followedIds.size;
         root.innerHTML = `
           <div class="grid" style="gap:14px;">
             <article class="card">
-              <div class="card-top">
-                <div>
-                  <div class="meta">Member Profile</div>
-                  <h3 class="headline" style="font-size:1.35rem;margin-top:4px;">@${esc(w.user_id)}</h3>
-                  <div class="meta" style="margin-top:4px;">${w.preferred_sport ? `Primary sport: ${esc(w.preferred_sport.toUpperCase())}` : "Following all sports"}</div>
+              <div class="card-top" style="align-items:center;">
+                <div style="display:flex;align-items:center;gap:14px;">
+                  <div class="avatar-lg">${esc(initials(w.user_id))}</div>
+                  <div>
+                    <h3 class="headline" style="font-size:1.3rem;">@${esc(w.user_id)}</h3>
+                    <div class="meta" style="margin-top:2px;">${w.preferred_sport ? `${esc(w.preferred_sport.toUpperCase())} fan` : "All Sports"} · ${esc(followedCount)} clubs followed</div>
+                  </div>
                 </div>
                 <span class="pill pill-gold">${esc(w.badge)}</span>
               </div>
@@ -765,13 +952,19 @@ ZINGSQUAD_HTML = """<!doctype html>
                 <div class="stat-box"><div class="stat-val">${esc(w.view_coins)}</div><div class="stat-key">Unique Views (${esc(w.unique_views_received)})</div></div>
                 <div class="stat-box"><div class="stat-val">${esc(w.like_coins)}</div><div class="stat-key">Likes Earned</div></div>
                 <div class="stat-box"><div class="stat-val">${esc(w.post_coins)}</div><div class="stat-key">Posts (${esc(w.posts_count)})</div></div>
-                <div class="stat-box"><div class="stat-val">${esc(w.poll_coins)}</div><div class="stat-key">Picks (${esc(w.votes_count)})</div></div>
-                <div class="stat-box"><div class="stat-val">${esc(w.comment_coins)}</div><div class="stat-key">Comments (${esc(w.comments_count)})</div></div>
+              </div>
+            </article>
+            <article class="card">
+              <h3 class="headline">Creator Milestones</h3>
+              <div class="grid" style="gap:8px;margin-top:4px;">
+                <div class="milestone-row"><span>Post your first 24h Match Story</span><span class="pill ${hasMyStory ? "pill-cricket" : "pill-reason"}">${hasMyStory ? "Done" : "To do"}</span></div>
+                <div class="milestone-row"><span>Follow 2+ Fan Clubs</span><span class="pill ${followedCount >= 2 ? "pill-cricket" : "pill-reason"}">${followedCount >= 2 ? "Done" : `${followedCount}/2`}</span></div>
+                <div class="milestone-row"><span>Reach 10 unique post views</span><span class="pill ${w.unique_views_received >= 10 ? "pill-cricket" : "pill-reason"}">${w.unique_views_received >= 10 ? "Done" : `${w.unique_views_received}/10`}</span></div>
               </div>
             </article>
             <article class="card">
               <h3 class="headline">Merch &amp; Club Rewards</h3>
-              <div class="meta">Anti-gaming rules: self-views earn 0, duplicate views are ignored, reach scales on a diminishing curve (10 × √unique views), and per-post like coins are capped.</div>
+              <div class="meta">Anti-gaming rules: self-views earn 0, duplicate views are ignored, and reach scales on a diminishing curve (10 × √unique views).</div>
               <div class="grid" style="gap:8px;margin-top:4px;">
                 ${w.tiers.map((t) => `
                   <div class="lb-row" style="grid-template-columns:1fr auto;">
@@ -929,10 +1122,97 @@ ZINGSQUAD_HTML = """<!doctype html>
       loadAll(true);
     });
 
-    $("openPostModal").addEventListener("click", () => $("postModal").classList.add("open"));
+    function openStoryViewer(story) {
+      const sportClass = story.sport === "cricket" ? "media-cricket" : "media-football";
+      const imgTag = story.media_url ? `<img src="${esc(story.media_url)}" alt="${esc(story.caption)}" />` : "";
+      const emojis = [["fire", "🔥"], ["trophy", "🏆"], ["clap", "👏"], ["zing", "⚡"]];
+      $("storyViewerBody").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar-btn" style="width:32px;height:32px;font-size:0.74rem;cursor:default;">${esc(initials(story.author_id))}</div>
+            <div>
+              <strong style="font-size:0.9rem;">@${esc(story.author_id)}</strong>
+              <div class="meta">${esc(clubName(story.club_id))} · ${esc(story.hours_left)}h left</div>
+            </div>
+          </div>
+          <button class="btn" id="closeStoryViewer">Close</button>
+        </div>
+        <div class="media-frame ${sportClass}" style="min-height:240px;">
+          ${imgTag}
+          <div class="media-overlay">
+            <span style="font-size:0.98rem;font-weight:600;color:#fff;">${esc(story.caption)}</span>
+          </div>
+        </div>
+        <div class="react-row">
+          ${emojis.map(([key, icon]) => `<button class="btn" data-react-story="${esc(story.story_id)}" data-reaction="${key}">${icon} ${esc(story.reactions[key] || 0)}</button>`).join("")}
+        </div>`;
+      $("storyViewerModal").classList.add("open");
+      $("closeStoryViewer").onclick = () => $("storyViewerModal").classList.remove("open");
+    }
+
+    document.addEventListener("click", (event) => {
+      if (event.target.closest("[data-open-post]")) {
+        $("postModal").classList.add("open");
+        return;
+      }
+      if (event.target.closest("[data-open-story-create]")) {
+        $("storyModal").classList.add("open");
+        return;
+      }
+      const viewStoryBtn = event.target.closest("[data-view-story]");
+      if (viewStoryBtn) {
+        const story = state.stories.find((s) => s.story_id === viewStoryBtn.dataset.viewStory);
+        if (story) openStoryViewer(story);
+        return;
+      }
+      const reactBtn = event.target.closest("[data-react-story]");
+      if (reactBtn) {
+        api(`/v1/stories/${encodeURIComponent(reactBtn.dataset.reactStory)}/react`, {
+          method: "POST",
+          body: JSON.stringify({ reaction: reactBtn.dataset.reaction }),
+        }).then((updated) => {
+          state.stories = state.stories.map((s) => (s.story_id === updated.story_id ? updated : s));
+          openStoryViewer(updated);
+        }).catch((err) => showToast("Reaction failed: " + err.message));
+      }
+    });
+
     $("closePostModal").addEventListener("click", () => $("postModal").classList.remove("open"));
     $("postModal").addEventListener("click", (e) => {
       if (e.target === $("postModal")) $("postModal").classList.remove("open");
+    });
+    $("closeStoryModal").addEventListener("click", () => $("storyModal").classList.remove("open"));
+    $("storyModal").addEventListener("click", (e) => {
+      if (e.target === $("storyModal")) $("storyModal").classList.remove("open");
+    });
+    $("storyViewerModal").addEventListener("click", (e) => {
+      if (e.target === $("storyViewerModal")) $("storyViewerModal").classList.remove("open");
+    });
+
+    $("storyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const club = state.allClubs.find((c) => c.club_id === $("storyClub").value);
+      if (!club) return;
+      const mediaUrl = $("storyMediaUrl").value.trim() || null;
+      try {
+        await api("/v1/stories", {
+          method: "POST",
+          body: JSON.stringify({
+            author_id: state.userId,
+            club_id: club.club_id,
+            sport: club.sport,
+            caption: $("storyCaption").value.trim(),
+            media_type: mediaUrl ? "image" : "none",
+            media_url: mediaUrl,
+          }),
+        });
+        $("storyForm").reset();
+        $("storyModal").classList.remove("open");
+        showToast("24h story posted");
+        await loadAll(false);
+      } catch (err) {
+        showToast("Could not post story: " + err.message);
+      }
     });
 
     $("postForm").addEventListener("submit", async (e) => {

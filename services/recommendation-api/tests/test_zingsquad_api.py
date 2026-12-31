@@ -513,6 +513,57 @@ class TestZingSquadApi(unittest.TestCase):
         finally:
             store.close()
 
+    def test_24h_stories_create_react_and_expire(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from recommendation_api.engagement_store import EngagementStore
+
+        app = create_app(Settings(allow_sample_data=True, polls_db_path=Path(":memory:")))
+
+        async def run() -> None:
+            async with app.router.lifespan_context(app):
+                st, initial, _ = await _asgi_request(app, "GET", "/v1/stories", "sport=cricket")
+                self.assertEqual(st, 200)
+                self.assertGreaterEqual(initial["total"], 2)
+
+                st, created, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    "/v1/stories",
+                    body=json.dumps({
+                        "author_id": "fan_cricket",
+                        "club_id": "cricket_mumbai_strikers",
+                        "sport": "cricket",
+                        "caption": "Match day hype from the north stand!",
+                    }).encode("utf-8"),
+                )
+                self.assertEqual(st, 201)
+                sid = created["story_id"]
+
+                st, reacted, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    f"/v1/stories/{sid}/react",
+                    body=json.dumps({"reaction": "zing"}).encode("utf-8"),
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(reacted["reactions"]["zing"], 1)
+
+                st, _, _ = await _asgi_request(
+                    app,
+                    "POST",
+                    f"/v1/stories/{sid}/react",
+                    body=json.dumps({"reaction": "invalid"}).encode("utf-8"),
+                )
+                self.assertEqual(st, 422)
+
+        asyncio.run(run())
+
+        # Direct TTL expiry check (>24h old stories auto-pruned)
+        es = EngagementStore(polls=())
+        old = datetime.now(timezone.utc) - timedelta(hours=25)
+        es.add_story(author_id="u1", club_id="c1", sport="cricket", caption="Expired story", created_at=old)
+        self.assertEqual(es.list_active_stories(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -371,3 +371,58 @@ class ProfileWalletResponse(BaseModel):
     next_reward_target: int
     next_reward_remaining: int
     tiers: list[RewardTierStatus]
+
+
+StoryReactionType = Literal["fire", "trophy", "clap", "zing"]
+
+
+class StoryCreateRequest(BaseModel):
+    """Request body for posting a 24-hour fan match story."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    author_id: str = Field(..., min_length=1, max_length=128)
+    club_id: str = Field(..., min_length=1, max_length=64)
+    sport: SportType
+    caption: str = Field(..., min_length=2, max_length=160)
+    media_type: MediaType = "none"
+    media_url: str | None = Field(default=None, max_length=512)
+
+    @field_validator("media_url")
+    @classmethod
+    def validate_story_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        cleaned = value.strip()
+        if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+            raise ValueError("media_url must start with https:// or http://.")
+        return cleaned
+
+
+class StoryReactionRequest(BaseModel):
+    """Payload reacting to an active 24-hour story."""
+
+    reaction: StoryReactionType
+
+
+class StoryResponse(BaseModel):
+    """Active 24-hour story payload."""
+
+    story_id: str
+    author_id: str
+    club_id: str
+    sport: SportType
+    caption: str
+    media_type: MediaType = "none"
+    media_url: str | None = None
+    created_at: str
+    expires_at: str
+    hours_left: int
+    reactions: dict[str, int]
+
+
+class StoryListResponse(BaseModel):
+    """Active 24-hour stories listing."""
+
+    stories: list[StoryResponse]
+    total: int

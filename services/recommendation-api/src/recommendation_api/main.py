@@ -49,6 +49,10 @@ from .models import (
     RecommendationResponse,
     RewardTierStatus,
     SportType,
+    StoryCreateRequest,
+    StoryListResponse,
+    StoryReactionRequest,
+    StoryResponse,
     ViewPostRequest,
     ViewPostResponse,
 )
@@ -624,6 +628,87 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             next_reward_target=wallet.next_reward_target,
             next_reward_remaining=wallet.next_reward_remaining,
             tiers=tiers,
+        )
+
+    @app.get("/v1/stories", response_model=StoryListResponse, tags=["stories"])
+    def list_stories(
+        request: Request,
+        sport: SportType | None = Query(default=None),
+        user_id: str | None = Query(default=None, min_length=1, max_length=128),
+    ) -> StoryListResponse:
+        """Lists active 24-hour match stories (expired entries pruned automatically)."""
+        eng = _get_engagement_store(request)
+        effective_sport = sport if sport is not None else (eng.preferred_sport(user_id) if user_id else None)
+        snaps = eng.list_active_stories(sport=effective_sport)
+        stories = [
+            StoryResponse(
+                story_id=s.story_id,
+                author_id=s.author_id,
+                club_id=s.club_id,
+                sport=s.sport,
+                caption=s.caption,
+                media_type=s.media_type,
+                media_url=s.media_url,
+                created_at=s.created_at,
+                expires_at=s.expires_at,
+                hours_left=s.hours_left,
+                reactions=s.reactions,
+            )
+            for s in snaps
+        ]
+        return StoryListResponse(stories=stories, total=len(stories))
+
+    @app.post("/v1/stories", response_model=StoryResponse, status_code=201, tags=["stories"])
+    def create_story(request: Request, payload: StoryCreateRequest) -> StoryResponse:
+        """Posts a new 24-hour match story."""
+        club = _get_club_store(request).get_club(payload.club_id)
+        if club is None:
+            raise HTTPException(status_code=404, detail=f"Club not found: {payload.club_id}")
+        if club.sport != payload.sport:
+            raise HTTPException(status_code=400, detail=f"Club '{payload.club_id}' belongs to '{club.sport}'.")
+        s = _get_engagement_store(request).add_story(
+            author_id=payload.author_id,
+            club_id=payload.club_id,
+            sport=payload.sport,
+            caption=payload.caption,
+            media_type=payload.media_type,
+            media_url=payload.media_url,
+        )
+        return StoryResponse(
+            story_id=s.story_id,
+            author_id=s.author_id,
+            club_id=s.club_id,
+            sport=s.sport,
+            caption=s.caption,
+            media_type=s.media_type,
+            media_url=s.media_url,
+            created_at=s.created_at,
+            expires_at=s.expires_at,
+            hours_left=s.hours_left,
+            reactions=s.reactions,
+        )
+
+    @app.post("/v1/stories/{story_id}/react", response_model=StoryResponse, tags=["stories"])
+    def react_story(request: Request, story_id: str, payload: StoryReactionRequest) -> StoryResponse:
+        """Adds an emoji reaction to an active 24-hour story."""
+        try:
+            s = _get_engagement_store(request).react_story(story_id, payload.reaction)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Story not found or expired: {story_id}") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return StoryResponse(
+            story_id=s.story_id,
+            author_id=s.author_id,
+            club_id=s.club_id,
+            sport=s.sport,
+            caption=s.caption,
+            media_type=s.media_type,
+            media_url=s.media_url,
+            created_at=s.created_at,
+            expires_at=s.expires_at,
+            hours_left=s.hours_left,
+            reactions=s.reactions,
         )
 
     @app.get("/brand/logo.jpg", include_in_schema=False)

@@ -6,7 +6,7 @@ import math
 import threading
 from collections import OrderedDict, deque
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 SportType = Literal["cricket", "football"]
@@ -14,6 +14,9 @@ SportType = Literal["cricket", "football"]
 MAX_COMMENTS_PER_POST = 100
 MAX_POLL_VOTES_PER_USER = 500
 MAX_TRACKED_VIEWS_PER_POST = 1000
+MAX_STORIES = 500
+STORY_TTL = timedelta(hours=24)
+STORY_REACTIONS: tuple[str, ...] = ("fire", "trophy", "clap", "zing")
 COINS_PER_POST = 20
 COINS_PER_LIKE_RECEIVED = 2
 COINS_PER_LIKE_POST_CAP = 100
@@ -92,6 +95,28 @@ class LeaderboardEntry:
     badge: str
 
 
+@dataclass(frozen=True)
+class StorySnapshot:
+    """Active 24-hour match story with remaining time and reaction totals."""
+
+    story_id: str
+    author_id: str
+    club_id: str
+    sport: SportType
+    caption: str
+    media_type: Literal["none", "image", "video_link"]
+    media_url: str | None
+    created_at: str
+    expires_at: str
+    hours_left: int
+    reactions: dict[str, int]
+
+
+def _parse_iso_dt(value: str) -> datetime:
+    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -166,6 +191,8 @@ class EngagementStore:
         self._user_comment_counts: dict[str, int] = {}
         # post_id -> set of unique viewer_ids (bounded per post)
         self._post_viewers: dict[str, set[str]] = {}
+        self._story_seq = 0
+        self._stories: OrderedDict[str, dict[str, object]] = OrderedDict()
         self._user_streaks: dict[str, int] = {
             "fan_c001": 9,
             "fan_f001": 7,
@@ -267,6 +294,98 @@ class EngagementStore:
                 user_vote=votes_for_poll.get(user_id),
             )
             return snapshot, already_voted
+
+    def add_story(
+        self,
+        *,
+        author_id: str,
+        club_id: str,
+        sport: SportType,
+        caption: str,
+        media_type: Literal["none", "image", "video_link"] = "none",
+        media_url: str | None = None,
+        created_at: datetime | None = None,
+    ) -> StorySnapshot:
+        """Creates a 24-hour story with FIFO bounding at ``MAX_STORIES``."""
+        now_dt = created_at or datetime.now(timezone.utc)
+        expires_dt = now_dt + STORY_TTL
+        with self._lock:
+            while len(self._stories) >= MAX_STORIES:
+                self._stories.popitem(last=False)
+            self._story_seq += 1
+            sid = f"story_{self._story_seq:06d}"
+            entry: dict[str, object] = {
+                "story_id": sid,
+                "author_id": author_id,
+                "club_id": club_id,
+                "sport": sport,
+                "caption": caption,
+                "media_type": media_type,
+                "media_url": media_url,
+                "created_at": now_dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "expires_at": expires_dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "reactions": {r: 0 for r in STORY_REACTIONS},
+            }
+            self._stories[sid] = entry
+            return self._to_story_snapshot(entry, datetime.now(timezone.utc))
+
+    @staticmethod
+    def _to_story_snapshot(entry: dict[str, object], now_dt: datetime) -> StorySnapshot:
+        exp_dt = _parse_iso_dt(str(entry["expires_at"]))
+        hours_left = max(1, int((exp_dt - now_dt).total_seconds() // 3600) + 1)
+        return StorySnapshot(
+            story_id=str(entry["story_id"]),
+            author_id=str(entry["author_id"]),
+            club_id=str(entry["club_id"]),
+            sport=entry["sport"],  # type: ignore[arg-type]
+            caption=str(entry["caption"]),
+            media_type=entry["media_type"],  # type: ignore[arg-type]
+            media_url=entry["media_url"],  # type: ignore[arg-type]
+            created_at=str(entry["created_at"]),
+            expires_at=str(entry["expires_at"]),
+            hours_left=hours_left,
+            reactions=dict(entry["reactions"]),  # type: ignore[arg-type]
+        )
+
+    def list_active_stories(
+        self,
+        sport: SportType | None = None,
+        now: datetime | None = None,
+    ) -> list[StorySnapshot]:
+        """Returns unexpired 24-hour stories (newest first), pruning expired entries."""
+        ref_now = now or datetime.now(timezone.utc)
+        with self._lock:
+            expired = [
+                sid for sid, item in self._stories.items()
+                if _parse_iso_dt(str(item["expires_at"])) <= ref_now
+            ]
+            for sid in expired:
+                self._stories.pop(sid, None)
+            result: list[StorySnapshot] = []
+            for item in reversed(self._stories.values()):
+                if sport is not None and item["sport"] != sport:
+                    continue
+                result.append(self._to_story_snapshot(item, ref_now))
+            return result
+
+    def react_story(self, story_id: str, reaction: str) -> StorySnapshot:
+        """Increments a reaction emoji counter on an active story.
+
+        Raises:
+            KeyError: If ``story_id`` does not exist or has expired.
+            ValueError: If ``reaction`` is unsupported.
+        """
+        if reaction not in STORY_REACTIONS:
+            raise ValueError(f"Unsupported reaction: {reaction}")
+        ref_now = datetime.now(timezone.utc)
+        with self._lock:
+            entry = self._stories.get(story_id)
+            if entry is None or _parse_iso_dt(str(entry["expires_at"])) <= ref_now:
+                self._stories.pop(story_id, None)
+                raise KeyError(story_id)
+            reactions: dict[str, int] = entry["reactions"]  # type: ignore[assignment]
+            reactions[reaction] = reactions.get(reaction, 0) + 1
+            return self._to_story_snapshot(entry, ref_now)
 
     def record_unique_view(self, post_id: str, viewer_id: str, author_id: str) -> tuple[int, bool]:
         """Records a unique view on ``post_id``, ignoring self-views and duplicates.
@@ -471,4 +590,30 @@ def build_default_engagement_store() -> EngagementStore:
     ):
         for vid in viewers:
             store.record_unique_view(pid, vid, author)
+
+    now_utc = datetime.now(timezone.utc)
+    store.add_story(
+        author_id="fan_c001",
+        club_id="cricket_mumbai_strikers",
+        sport="cricket",
+        caption="Warm-up nets under floodlights — toss in 30 mins!",
+        created_at=now_utc - timedelta(hours=2),
+    )
+    store.add_story(
+        author_id="fan_c002",
+        club_id="cricket_bengaluru_blazers",
+        sport="cricket",
+        caption="Fan stand chant practice before the chase begins!",
+        created_at=now_utc - timedelta(hours=5),
+    )
+    store.add_story(
+        author_id="fan_f001",
+        club_id="football_london_reds",
+        sport="football",
+        caption="March to the ground — flags out everywhere!",
+        created_at=now_utc - timedelta(hours=1),
+    )
+    store.react_story("story_000001", "fire")
+    store.react_story("story_000001", "zing")
+    store.react_story("story_000003", "clap")
     return store
