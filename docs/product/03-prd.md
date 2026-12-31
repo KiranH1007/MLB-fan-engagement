@@ -1,43 +1,45 @@
-# PulseFeed v1 — Real-Time Personalization & Feed Ranking API
+# ArenaClub v1 — Connect With Cricket & Football Fans, Follow Clubs, and Share Victory Stats
 
 **Author:** Kiran Hiremath  
-**Date:** 2026-12-20  
+**Date:** 2026-12-31  
 **Status:** Draft — Stage 2/4 (Planning & Solution Review)
 
 ---
 
 ## 1. Hypothesis
 
-We believe giving product teams (10K–500K MAU content, community, and live-event apps) a single-container, evaluation-backed feed ranking API with safe JSON ingestion and sub-50ms serving will cut integration time from weeks to under one hour and lift feed click-through rate (CTR) by **10%–20%** over a chronological/popularity baseline within 30 days of deployment.
+We believe giving **Cricket and Football fans** a dedicated mobile-first fan-club app where they can follow athletes and clubs, share structured victory stats and match moments, and see a clean matchday home feed will earn repeat matchday habit — reaching **`>= 30%` D7 retention** and **`>= 15%` weekly post/reaction participation** among active club members within 60 days of beta launch.
 
 ---
 
 ## 2. Problem
 
-- **Who:** Engineering leads and PMs at content, media, creator, and live-event apps (10K–500K MAU) without a dedicated ML ranking team.
-- **Pain:** Feeds default to static chronological or global popularity lists, depressing repeat engagement when content volume grows. Evaluating alternatives forces a bad trade-off:
-  - *Managed SaaS* (Algolia Recommend ~$0.50–$0.60/1K req; Recombee jumping $99 → $1,699/mo) creates steep mid-tier billing cliffs and vendor lock-in.
-  - *Self-hosted OSS* (Gorse) requires operating multiple stateful services (master, worker, Redis, SQL DB) before serving a single recommendation.
-- **Evidence status:** `[NEED: 10–12 primary user interviews per 02-user-research.md]`. Market pricing cliffs and Gorse architectural overhead are verified in [`01-market-research.md`](01-market-research.md).
-- **Cost of inaction:** Teams delay personalization for quarters, bleed D7/D30 retention to algorithmic social feeds, or lock into expensive annual SaaS contracts prematurely.
+- **Who:** Passionate Cricket and Football fans (ages 18–35, mobile-first) plus volunteer fan-club admins who organize matchday discussions and celebrate team/player milestones.
+- **Pain:** Matchday fandom is fragmented across noisy tools built for other purposes:
+  - *Live-score apps* excel at ball-by-ball or minute-by-minute numbers but lack persistent fan clubs, personal athlete follows, and fan-generated victory-stat sharing.
+  - *General social feeds* bury match moments beneath algorithmic rage-bait, unrelated content, and unverified screenshots.
+  - *Chat servers and forums* turn big wins into fast-scrolling message walls where structured stats and standout moments disappear within minutes.
+- **Evidence status:** `[NEED: 12–15 primary interviews with Cricket and Football fans and club admins — see 02-user-research.md update on sibling branch docs/arenaclub-data-and-market]`.
+- **Cost of inaction:** Fans default to scattered group chats during live matches; clubs lose a lasting record of community wins, rivalries, and top moments between fixtures.
 
 ---
 
 ## 3. Strategic Fit
 
-- **Why now:** Headless, API-first personalization is growing at 22%–36% CAGR (2026); CPU-efficient TF-IDF + recency hybrid models let teams launch with predictable low hosting cost before needing GPUs.
-- **Moat (over time):** Not the algorithm alone — the moat is **(a)** first-party behavioral event pipelines captured cleanly from day one, **(b)** reproducible offline evaluation gating every release, and **(c)** zero-trust K8s deployment templates engineers trust in regulated/VPC environments.
-- **Differentiation vs. generic LLM wrappers:** Deterministic, bounded-latency (`<50ms` p95) ranking over structured interaction graphs with zero hallucination risk, zero token bills per feed load, and reproducible regression tests.
+- **Why Cricket + Football first:** Both sports combine massive mobile-first global audiences, frequent fixture calendars, passionate club/national loyalties, and stat-rich match moments (innings, strike rates, wickets, xG, goals, assists, clean sheets) that translate cleanly into shareable victory cards.
+- **Moat (over time):** Not generic live scores — the moat is **(a)** club-level social graphs linking fans, athletes, and verified match moments, **(b)** structured victory-stat posts that stay searchable and shareable beyond matchday chat noise, and **(c)** multi-sport extensibility built on a license-clean open-data ingestion layer.
+- **Differentiation vs. scoreboards and generic social apps:** Purpose-built club identity and structured victory-stat sharing with fast, deterministic feed blending — zero algorithmic doom-scrolling, zero paywalled stat screenshots, and zero token cost per feed refresh.
 
 ---
 
 ## 4. Non-Goals (v1)
 
-- **NOT** building a full CMS, video hosting platform, or social auth layer.
-- **NOT** shipping league-specific schemas, scraped feeds, or non-commercial datasets (MovieLens, MIND, or restricted hackathon dumps).
-- **NOT** deploying GPU/LLM rerankers in v1 — CPU-fast deterministic ranking must first beat popularity on offline `NDCG@10` / `Recall@10`.
-- **NOT** building multi-region active-active failover or SSO/SAML in v1 (tracked for Enterprise tier post-PMF).
-- **NOT** building native iOS/Web SDKs before validating REST contract adoption with 3–5 design partners.
+- **NOT** streaming live video highlights, audio commentary, or copyrighted broadcast clips.
+- **NOT** launching sports beyond **Cricket and Football** in v1 (schema stays multi-sport ready; additional sports wait for post-PMF demand).
+- **NOT** shipping real-money betting, fantasy wagering, crypto fan tokens, or ticket marketplaces.
+- **NOT** scraping commercial sports websites, committing copyrighted team logos, or using non-commercial academic datasets.
+- **NOT** deploying GPU/LLM content generators or complex real-time chat infrastructure in v1 — structured posts, likes, follows, polls, and deterministic home feeds come first.
+- **NOT** building native iOS or web apps before validating Android + API retention with an initial beta cohort.
 
 ---
 
@@ -46,45 +48,51 @@ We believe giving product teams (10K–500K MAU content, community, and live-eve
 ### User Flow
 
 ```text
-Raw JSON/JSONL Events (first-party or KuaiRec CC-BY 4.0)
+Sign In (Firebase Auth)
         │
-        ▼  [1] data_pipeline.py (O(n) streaming ETL)
-Validated JSON Artifact (no pickle)
+        ▼  [1] Select launch sports (Cricket / Football) + follow fan clubs & athletes
+GET /v1/clubs?sport=cricket|football   &   POST /v1/clubs/{club_id}/follow
         │
-        ▼  [2] PulseFeed API startup load + LRU cache (1024)
-GET/POST /v1/recommendations?user_id=<id>&limit=<1..50>
+        ▼  [2] Share matchday victory stat (headline + up to 10 scalar stats + tags)
+POST /v1/posts   (bounded FIFO store, max 5,000 posts)   &   POST /v1/posts/{post_id}/like
         │
-        ▼  [3] Response + X-Request-ID + X-Response-Time-Ms
-Client App (Android / Web / Backend)
+        ▼  [3] Refresh personalized home feed (followed clubs + recent stats + popular fallback)
+GET /v1/feed?user_id=<id>&limit=<1..50>   (with X-Request-ID + X-Response-Time-Ms)
+        │
+        ▼
+Android Client (apps/android) renders club moments, victory cards, and reactions
 ```
+
+*(Note: Full Mermaid diagrams for fan journey, system ingestion, and post-to-feed sequence live in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md). Backend v1 fan-club routes are developed on `feat/arenaclub-core-api`.)*
 
 ### Core Requirements (User Stories)
 
-1. **As an app engineer**, I can run one container (`docker compose up`) and get ranked recommendations in under 5 minutes without standing up Redis or a separate database.
-2. **As a data/ML engineer**, I can build a validated index from streaming JSON/JSONL events and run an offline evaluation harness comparing **hybrid TF-IDF + recency** against a popularity baseline using `NDCG@10` and `Recall@10`. *(TF-IDF + eval harness planned next PR)*
-3. **As a backend engineer**, I can pass a correlation `X-Request-ID`, enforce hard `limit` bounds (`1..50`), and receive deterministic fallback results for unknown/cold-start users.
+1. **As a Cricket or Football fan**, I can filter fan clubs by sport, follow my favorite clubs and athletes, and immediately see their latest victory stats in my home feed.
+2. **As a matchday contributor**, I can share a victory-stat post with a headline, sport, club, optional tags, and structured numeric/text stat lines (capped at 10 scalar entries) so my club celebrates cleanly without chat clutter.
+3. **As a returning fan**, I can like standout moments, discover popular posts when I follow few clubs (cold start), and experience fast, predictable feed loads with deterministic ordering.
+4. **As an operator**, I can run the entire ArenaClub backend in a single hardened container (`docker compose up`) with health/readiness probes, bounded memory, and correlation IDs on every request.
 
-### AI / Ranking Behavior Specification (Input → Output & Edge Cases)
+### UX & API Behavior Specification (15 Concrete Cases)
 
-| # | Input | Expected Output / Behavior |
+| # | Action / Request | Expected UX / API Behavior |
 | --- | --- | --- |
-| 1 | `GET /v1/recommendations?user_id=demo_user&limit=3` | `200 OK`, top 3 personalized items sorted by rank + lexical tie-break, `source: "personalized"` |
-| 2 | `POST /v1/recommendations {"user_id":"new_user","limit":5}` | `200 OK`, top 5 globally popular items, `source: "popular_fallback"` |
-| 3 | `GET /v1/recommendations` (missing `user_id`) | `400 Bad Request`, explicit error detail |
-| 4 | `GET /v1/recommendations?user_id=demo_user&limit=500` | `422 Unprocessable Entity` (hard cap `<= 50`) |
-| 5 | `GET /v1/recommendations?user_id=   &limit=3` | `400 Bad Request` (whitespace-only ID rejected) |
-| 6 | Duplicate event rows in JSONL ETL | Deduplicated cleanly via sets; popularity counter increments deterministically |
-| 7 | Malformed JSON index file at startup | Fail fast with `ValueError` (never serve corrupt state) |
-| 8 | Missing index file with `REC_API_ALLOW_SAMPLE_DATA=false` | Fail fast with `RuntimeError` so K8s blocks traffic |
-| 9 | Same `user_id` + `limit` queried repeatedly | Served from bounded `lru_cache(maxsize=1024)` with identical order |
-| 10 | Caller sends `X-Request-ID: abc-123` | Response echoes `X-Request-ID: abc-123` + `X-Response-Time-Ms` |
-| 11 | Caller sends 500-char `X-Request-ID` | Overlong header ignored; safe 32-char UUID4 hex generated |
-| 12 | Legacy `GET /?userid=demo_user&limit=1` | `200 OK`, backward-compatible payload |
-| 13 | User follows entity with zero mapped items | Graceful fallback to `popular_fallback` (never returns empty list if popular exists) |
-| 14 | `GET /healthz` during startup/traffic | `200 OK` liveness signal |
-| 15 | `GET /readyz` before index load completes | `503 Service Unavailable` until index is ready |
+| 1 | `GET /v1/clubs?sport=cricket` | `200 OK`; returns only Cricket fan clubs with follower counts; unknown sport value rejected with `400`/`422`. |
+| 2 | `GET /v1/clubs/{club_id}/posts?limit=20` | `200 OK`; returns newest-first victory-stat posts for that club; `limit` strictly capped at `<= 50` (`422` if `> 50`). |
+| 3 | `POST /v1/posts` with valid `author_id`, `club_id`, `sport`, `headline`, and 4 scalar `stats` | `200`/`201`; creates post, returns assigned `post_id` and timestamp; post appears immediately in club feed. |
+| 4 | `POST /v1/posts` with 11+ entries or nested objects inside `stats` | Rejected with `400`/`422`; keeps cards scannable and server payloads bounded. |
+| 5 | `POST /v1/posts` when in-memory store already holds 5,000 posts | Oldest post is evicted FIFO before inserting the new post; memory stays strictly bounded. |
+| 6 | `POST /v1/posts/{post_id}/like` for an existing post | `200 OK`; increments `like_count` atomically by 1 and returns updated count. |
+| 7 | `POST /v1/posts/{post_id}/like` for a nonexistent `post_id` | `404 Not Found`; UI shows inline error toast and does not optimistically corrupt count. |
+| 8 | `POST /v1/clubs/{club_id}/follow` for `user_id` | `200 OK`; records follow, increments club follower count (idempotent per user), and updates user's `/v1/feed` immediately. |
+| 9 | `GET /v1/feed?user_id=<followed_fan>&limit=20` | `200 OK`; blends posts from followed clubs/athletes, recent victory stats, and popular fallback in deterministic order. |
+| 10 | `GET /v1/feed?user_id=new_fan&limit=10` (zero follows) | `200 OK`; graceful cold-start fallback returns globally popular moments instead of an empty screen. |
+| 11 | `GET /v1/recommendations?user_id=demo_user&limit=3` | `200 OK`; returns top 3 ranked items with `source: "personalized"` (or `"popular_fallback"` for unknown users). |
+| 12 | `GET /v1/recommendations?user_id=   &limit=3` (blank/whitespace ID) | `400 Bad Request`; explicit error message; missing `user_id` also returns `400`. |
+| 13 | Caller sends `X-Request-ID` of 500 chars (or omits it) | Overlong ID discarded; response echoes valid caller ID (`<= 64` chars) or generates 32-char UUID4 hex plus `X-Response-Time-Ms`. |
+| 14 | Duplicate interaction rows in ETL JSONL input, or malformed JSON index at startup | ETL deduplicates cleanly via sets; malformed index fails fast with `ValueError` so corrupt data is never served. |
+| 15 | `GET /healthz`, `GET /readyz`, and legacy `GET /?userid=demo_user&limit=1` | `/healthz` returns `200 OK`; `/readyz` returns `503` until index is loaded; legacy `/` returns backward-compatible payload. |
 
-*(Evaluation dataset: **KuaiRec CC-BY 4.0** for offline ranking benchmarks; **RetailRocket CC-BY 4.0** for implicit event streams.)*
+*(Data license note: Synthetic, trademark-free fixtures power local dev and CI via `scripts/generate_sample_data.py`. Real Cricket/Football event schemas — Cricsheet, OpenFootball, StatsBomb Open Data, Wikidata — and their commercial attribution rules are documented in `docs/DATA_SOURCES.md` on the sibling branch `docs/arenaclub-data-and-market`.)*
 
 ---
 
@@ -92,22 +100,23 @@ Client App (Android / Web / Backend)
 
 | Metric | Type | Baseline | Target | Timeframe |
 | --- | --- | --- | --- | --- |
-| Offline `NDCG@10` lift vs. popularity baseline (KuaiRec) | Primary (quality) | `[NEED: run baseline]` | `+15%` relative | Before v1.1 release |
-| Offline `Recall@10` lift vs. popularity baseline | Secondary | `[NEED: run baseline]` | `+10%` relative | Before v1.1 release |
-| Feed CTR lift on pilot app | North Star (customer) | `[NEED: pilot baseline]` | `+10%–20%` relative | 30 days post-pilot |
-| Time to first ranked response (Docker quickstart) | Adoption | `[NEED: measure]` | `< 5 minutes` | v1 launch |
-| Serving latency (p95) | Guardrail | `[NEED: load test]` | `< 50 ms` | Continuous |
-| Container memory footprint | Guardrail | `256Mi` limit | `< 180Mi` steady-state | Continuous |
+| D7 retention (Cricket + Football beta users) | North Star | `[NEED: beta cohort baseline]` | `>= 30%` | 60 days post-beta |
+| Weekly active contributors (post or like/poll vote) | Primary | `[NEED: beta cohort baseline]` | `>= 15%` of WAU | 60 days post-beta |
+| Clubs followed per activated fan (Session 1) | Leading | `[NEED: onboarding funnel]` | `>= 2` clubs | Day 1 |
+| Cold-start feed non-empty rate | Quality | `[NEED: automated test check]` | `100%` (when catalog non-empty) | v1 launch |
+| Feed API latency (p95) | Guardrail | `[NEED: load test]` | `< 50 ms` | Continuous |
+| Container memory footprint | Guardrail | `256Mi` container limit | `< 180Mi` steady-state | Continuous |
 | Error rate (`5xx`) | Guardrail | `0%` | `< 0.1%` | Continuous |
+| Report / spam incident rate per 1,000 posts | Safety Guardrail | `[NEED: moderation policy]` | `< 2` unresolved > 24h | Post-beta |
 
 ---
 
 ## 7. Rollout Plan
 
-1. **Phase 0 (Current):** Stateless REST API + JSON ETL + hardened Docker Compose stack + synthetic generator.
-2. **Phase 1 (Offline Eval Gate):** Add TF-IDF + recency hybrid ranker + `eval.py` benchmark on KuaiRec (CC-BY 4.0). Ship only if it beats popularity baseline.
-3. **Phase 2 (Design Partner Pilots — 2–3 apps):** Shadow mode (0% user impact) → 10% A/B → 50% → 100% gated on zero guardrail breaches for 14 days.
-4. **Rollback:** Revert container image tag to prior immutable SemVer release; `REC_API_ALLOW_SAMPLE_DATA=false` + `/readyz` prevent bad artifacts from receiving traffic.
+1. **Phase 0 (Current — Prototype Foundation):** Harden container runtime, finalize Architecture/PRD docs, ship trademark-free Cricket + Football sample data and v1 in-memory fan-club API (`feat/arenaclub-core-api`).
+2. **Phase 1 (Closed Alpha — 50–100 Cricket & Football fans):** Connect Android app (`apps/android/`) to deployed API, add persistent storage (Postgres or Firestore) + basic post reporting/moderation, and measure D1/D7 retention and post creation rate.
+3. **Phase 2 (Open-Data Live Matchday Pilot):** Integrate license-cleared Cricket + Football schedules and stats (Cricsheet, OpenFootball, Wikidata; StatsBomb with attribution), run 2–3 fan-club matchday pilots, and verify hosting unit economics.
+4. **Rollback:** Revert container image tag to prior immutable SemVer release; `REC_API_ALLOW_SAMPLE_DATA=false` and `/readyz` gate prevent broken artifacts from accepting traffic.
 
 ---
 
@@ -115,7 +124,8 @@ Client App (Android / Web / Backend)
 
 | # | Question | Owner | Target |
 | --- | --- | --- | --- |
-| 1 | `[NEED: interview data]` Will 10+ target teams pay $199–$999/mo vs. self-hosting Gorse? | Founder / PM | +2 weeks |
-| 2 | `[NEED: brand decision]` Finalize Android package rename `com.mlbfanconnect.app` → `com.pulsefeed.app` once Firebase project is re-registered. | Founder / Eng | Next sprint |
-| 3 | `[NEED: benchmark]` Exact p95 latency and RAM at 100K items / 100K users under `256Mi` pod limit. | Eng | Phase 1 |
-| 4 | `[NEED: legal]` Confirm attribution snippet format if redistributing any CC-BY 4.0 benchmark results. | Founder | Phase 1 |
+| 1 | `[NEED: interview data]` Do Cricket and Football fans want structured victory-stat templates (e.g., player-of-the-match cards) more than freeform text posts? | Founder / PM | +2 weeks |
+| 2 | `[NEED: moderation design]` What lightweight reporting, profanity filtering, and rate-limiting rules launch before public user-generated posts? | Eng / Trust & Safety | Before Phase 1 |
+| 3 | `[NEED: brand & Firebase]` Confirm final Android package rename (`com.mlbfanconnect.app` → `com.arenaclub.app`) and re-register Firebase project. | Founder / Eng | Next sprint |
+| 4 | `[NEED: persistence choice]` Select Postgres vs. Firestore for durable posts, follows, polls, and likes beyond the 5,000-post in-memory v1 store. | Eng | Phase 1 |
+| 5 | `[NEED: legal check]` Verify exact StatsBomb Open Data attribution placement and ensure zero real-world club/athlete trademark misuse prior to public launch. | Founder | Before Phase 2 |

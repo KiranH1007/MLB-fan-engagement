@@ -1,46 +1,77 @@
 <p align="center">
-  <img src="docs/assets/app-icon.jpg" alt="PulseFeed icon" width="112" />
+  <img src="docs/assets/app-icon.jpg" alt="ArenaClub icon" width="112" />
 </p>
 
-# PulseFeed
+# ArenaClub
 
 [![CI](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/MLB-fan-engagement/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![Kotlin / Compose](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84.svg)](https://developer.android.com/compose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
 
-**Real-time personalization and feed ranking API** for content, media, and live-event apps — single-container deployment, deterministic ranking, safe JSON ingestion, and zero third-party data lock-in.
+**Where Cricket and Football fans connect.** Follow athletes and fan clubs, share verified victory stats and match moments, run matchday polls, and keep up with a personalized home feed built around the teams you actually care about.
 
-## Architecture
+ArenaClub launches with **Cricket and Football** first, designed around open, commercially safe sports data and a fast, bounded-memory backend that runs in a single container.
+
+---
+
+## Fan Journey
+
+```mermaid
+flowchart TD
+    A["Open ArenaClub App"] --> B["Choose Sports: Cricket and Football"]
+    B --> C["Follow Fan Clubs and Athletes"]
+    C --> D["Browse Personalized Home Feed"]
+    D --> E{"Matchday Action"}
+    E -->|"Celebrate"| F["Post Victory Stat or Match Moment"]
+    E -->|"Engage"| G["React, Like, or Vote in Club Poll"]
+    E -->|"Discover"| H["Explore Trending Club Feeds"]
+    F --> I["Fan Club Feed Updates Immediately"]
+    G --> I
+    H --> C
+    I --> D
+```
+
+## System Architecture
 
 ```mermaid
 flowchart LR
-    Client["Client App (Web / Mobile)<br/>Ref: apps/android"] -->|"HTTPS GET/POST<br/>5s timeout, 1 MiB cap"| API["PulseFeed Ranking API<br/>services/recommendation-api"]
-    Pipe["data_pipeline.py<br/>O(n) streaming ETL"] -->|"Validated JSON index"| Mem["In-Memory Index<br/>+ LRU Cache (1024)"]
-    API --> Mem
-    Docker["Container Runtime (non-root)<br/>Dockerfile / docker-compose.yml"] -->|"Probes: /healthz, /readyz"| API
+    Android["Android Client (Kotlin and Compose)"] -->|"Auth and Profile"| Firebase["Firebase Auth and Firestore"]
+    Android -->|"HTTPS GET and POST (5s timeout, 1 MiB cap)"| API["ArenaClub API (services/recommendation-api)"]
+    OpenData["Open Sports Data (Cricsheet, OpenFootball, StatsBomb, Wikidata)"] -->|"License-Checked ETL"| ETL["data_pipeline.py (Streaming JSONL)"]
+    Synthetic["scripts/generate_sample_data.py"] -->|"Local Dev and CI Events"| ETL
+    ETL -->|"Validated JSON Artifact"| Store["In-Memory Index, Bounded Stores, and LRU Cache"]
+    API --> Store
+    Docker["Container Runtime (Non-Root, Read-Only FS)"] -->|"Probes: /healthz, /readyz"| API
 ```
 
 | Guarantee | Implementation |
 | --- | --- |
 | Safe deserialization | Validated JSON index loaded once at startup (no `pickle.load`) |
-| Bounded memory & latency | `lru_cache(maxsize=1024)`, `limit <= 50`, 5s HTTP timeouts, 1 MiB client read cap |
-| Deterministic ranking | Sorted by global popularity rank with lexical tie-breaker |
+| Bounded memory and latency | `lru_cache(maxsize=1024)`, `limit <= 50`, 5,000-post FIFO cap, 5s HTTP timeouts, 1 MiB client read cap |
+| Deterministic feeds | Blended followed-club, recent victory-stat, and popularity fallback ordering with lexical tie-breaker |
 | Container hardening | Non-root UID `10001`, read-only rootfs, dropped caps (`ALL`), `256Mi` memory limit |
 | Observability | `X-Request-ID` correlation propagation and `X-Response-Time-Ms` on every response |
+
+---
 
 ## Repository Layout
 
 ```text
 .
-├── services/recommendation-api/   # PulseFeed FastAPI ranking service + tests + Dockerfile
-├── apps/android/                  # Reference Kotlin/Jetpack Compose client + adaptive vector icon
-├── scripts/                       # Synthetic JSONL event generator for local dev & CI
-├── docs/                          # Product docs (Market Research, User Research, PRD, Review) & Architecture
-├── .github/                       # CI workflow, CODEOWNERS, PR & Issue templates
+├── apps/android/                  # Kotlin and Jetpack Compose Android client + adaptive vector icon
+├── services/recommendation-api/   # ArenaClub FastAPI backend service + unit tests + Dockerfile
+├── scripts/                       # Synthetic event generator for local development and CI
+├── docs/                          # Architecture guide, app icon, and product discovery docs
+│   ├── ARCHITECTURE.md            # End-to-end flows, system design, and sequence diagrams
+│   ├── assets/app-icon.jpg        # ArenaClub app icon
+│   └── product/                   # Market research, user research, PRD v1, and PRD review
+├── .github/                       # CI workflow, CODEOWNERS, PR and Issue templates
 ├── docker-compose.yml             # Local container stack
-└── Makefile                       # Common dev and ops targets
+└── Makefile                       # Common dev, test, lint, and build targets
 ```
+
+---
 
 ## Quick Start
 
@@ -48,12 +79,12 @@ flowchart LR
 # 1. Run unit and ASGI contract tests (Python 3.12+; CI targets 3.14)
 python -m unittest discover -s services/recommendation-api/tests -v
 
-# 2. Generate synthetic interaction events and build a JSON index
+# 2. Generate synthetic fan events and build a validated JSON index
 python scripts/generate_sample_data.py --output artifacts/synthetic_events.jsonl
 PYTHONPATH=services/recommendation-api/src python -m recommendation_api.data_pipeline \
   --input artifacts/synthetic_events.jsonl --output artifacts/recommendation_index.json
 
-# 3. Start the ranking API locally
+# 3. Start the ArenaClub API locally
 pip install -r services/recommendation-api/requirements.txt
 PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app --reload --port 8080
 
@@ -61,15 +92,25 @@ PYTHONPATH=services/recommendation-api/src uvicorn recommendation_api.main:app -
 docker compose up --build
 ```
 
-### API Reference
+### API Surface
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/healthz` | Liveness probe |
-| `GET` | `/readyz` | Readiness probe with index counts |
-| `GET` | `/v1/recommendations?user_id=<id>&limit=10` | Ranked feed (`userid` alias supported) |
-| `POST` | `/v1/recommendations` | JSON body `{"user_id": "<id>", "limit": 10}` |
-| `GET` | `/` | Backward-compatible route for legacy callers |
+> **Branch status:** Core health, recommendation, and legacy compatibility routes are active in this branch's backend. The v1 fan-club, victory-stat post, like, follow, and home-feed routes below are implemented on the sibling branch `feat/arenaclub-core-api` and become active once merged.
+
+| Method | Path | Purpose | Status |
+| --- | --- | --- | --- |
+| `GET` | `/healthz` | Liveness probe | Active |
+| `GET` | `/readyz` | Readiness probe with index counts | Active |
+| `GET` | `/v1/recommendations?user_id=<id>&limit=10` | Personalized content recommendations (`userid` alias supported) | Active |
+| `POST` | `/v1/recommendations` | JSON body `{"user_id": "<id>", "limit": 10}` | Active |
+| `GET` | `/` | Backward-compatible route for legacy callers | Active |
+| `GET` | `/v1/clubs?sport=cricket\|football` | List fan clubs with follower counts and sport filter | `feat/arenaclub-core-api` |
+| `GET` | `/v1/clubs/{club_id}/posts?limit=20` | List victory-stat posts for a club (`limit <= 50`, newest first) | `feat/arenaclub-core-api` |
+| `POST` | `/v1/posts` | Share a victory-stat post (`stats` capped at 10 scalar entries, 5,000-post FIFO cap) | `feat/arenaclub-core-api` |
+| `POST` | `/v1/posts/{post_id}/like` | Increment like count (`404` if post does not exist) | `feat/arenaclub-core-api` |
+| `POST` | `/v1/clubs/{club_id}/follow` | Follow a club so its moments appear in the fan's feed | `feat/arenaclub-core-api` |
+| `GET` | `/v1/feed?user_id=<id>&limit=20` | Personalized home feed blending followed clubs, recent stats, and popular fallback | `feat/arenaclub-core-api` |
+
+Example request against the currently active baseline endpoint:
 
 ```bash
 curl -s "http://127.0.0.1:8080/v1/recommendations?user_id=demo_user&limit=3"
@@ -95,26 +136,30 @@ All settings use the `REC_API_` prefix (see [`config.py`](services/recommendatio
 | --- | --- | --- |
 | `REC_API_ENVIRONMENT` | `prod` | Deployment environment label |
 | `REC_API_INDEX_PATH` | unset | Path to validated JSON recommendation index |
-| `REC_API_ALLOW_SAMPLE_DATA` | `true` | Serve built-in demo index if `INDEX_PATH` is unset/missing |
+| `REC_API_ALLOW_SAMPLE_DATA` | `true` | Serve built-in demo index if `INDEX_PATH` is unset or missing |
 | `REC_API_DEFAULT_LIMIT` | `10` | Default result count (`1..50`) |
 | `REC_API_MAX_LIMIT` | `50` | Hard upper bound on returned items (`1..100`) |
 | `REC_API_REQUEST_TIMEOUT_SECONDS` | `5.0` | Upstream I/O timeout budget |
 | `REC_API_CORS_ORIGINS` | `""` | Comma-separated allowed CORS origins |
 
-### Reference Android Client
+### Android Client
 
-`apps/android/` holds the reference Kotlin/Jetpack Compose client (currently using package `com.mlbfanconnect.app`; queued to rename to `com.pulsefeed.app` once Firebase is re-registered). Supply `apps/android/app/google-services.json` and override the backend URL via `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations`.
+`apps/android/` contains the Kotlin and Jetpack Compose client (currently retaining the legacy application package `com.mlbfanconnect.app` until Firebase is re-registered for `com.arenaclub.app`). Supply `apps/android/app/google-services.json` locally and override the backend endpoint via `-PRECOMMENDATION_API_URL=https://your-host/v1/recommendations`.
 
-## Open-Source Data Strategy
+---
 
-- **Local dev & CI:** Deterministic synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py).
-- **Offline benchmarks (commercial-safe):** **KuaiRec** (`CC-BY 4.0`) and **RetailRocket** (`CC-BY 4.0` via Zenodo) — attribution required. Non-commercial datasets (MovieLens, MIND) and restricted hackathon dumps are intentionally excluded.
-- **Production:** First-party user interaction events owned by the deploying app.
+## Sports Data Strategy (Cricket & Football First)
+
+- **Local dev and CI:** Deterministic, trademark-free synthetic events from [`scripts/generate_sample_data.py`](scripts/generate_sample_data.py) (zero proprietary logos, scraped feeds, or real-player impersonation).
+- **Open-data roadmap:** Cricket and Football ingestion targets license-verified open sources — **Cricsheet**, **OpenFootball**, **StatsBomb Open Data** (attribution required), and **Wikidata** (CC0). Exact license matrices and schema mappings are tracked in `docs/DATA_SOURCES.md` on the sibling branch `docs/arenaclub-data-and-market`.
+- **Excluded sources:** Scraped commercial scoreboards (e.g., proprietary match pages without redistribution rights) and non-commercial research datasets are intentionally excluded.
+
+---
 
 ## Product & Engineering Docs
 
-- **Product Discovery (`docs/product/`):** [Market Research](docs/product/01-market-research.md) · [User Research Plan](docs/product/02-user-research.md) · [PRD v1](docs/product/03-prd.md) · [PRD Review](docs/product/04-prd-review.md)
-- **Engineering:** [Architecture](docs/ARCHITECTURE.md)
+- **Architecture:** [Architecture Overview & Flowcharts](docs/ARCHITECTURE.md)
+- **Product Discovery (`docs/product/`):** [PRD v1](docs/product/03-prd.md) · [PRD Review](docs/product/04-prd-review.md) · [Market Research](docs/product/01-market-research.md) *(ArenaClub update on `docs/arenaclub-data-and-market`)* · [User Research](docs/product/02-user-research.md) *(ArenaClub update on `docs/arenaclub-data-and-market`)*
 - **Governance:** [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
 Licensed under [MIT](LICENSE).
